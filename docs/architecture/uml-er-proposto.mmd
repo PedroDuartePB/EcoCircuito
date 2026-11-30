@@ -1,0 +1,53 @@
+%% PROPOSTA v3 — Modelo Entidade-Relacionamento lógico (Pendente validação da equipe)
+erDiagram
+    AUTH_USERS {
+        uuid id PK
+        citext email UK
+        text password_hash
+        enum role "CITIZEN | POINT_MANAGER | ADMIN"
+        boolean active
+        timestamptz email_verified_at
+        timestamptz deleted_at
+    }
+    AUTH_SESSIONS {
+        uuid id PK
+        uuid user_id FK
+        text refresh_hash UK
+        uuid refresh_family_id
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    COLLECTION_POINTS {
+        uuid id PK
+        text name
+        geography geo_position "Point 4326 + GiST"
+        enum publication_status "DRAFT | VERIFIED | SUSPENDED"
+        enum receiving_cost "FREE | PAID | NOT_INFORMED"
+    }
+    POINT_MANAGERS {
+        uuid point_id FK
+        uuid user_id FK
+    }
+    DISPOSAL_RECORDS {
+        uuid id PK
+        uuid point_id FK
+        uuid material_id FK
+        numeric quantity
+        text receipt_hash UK "SEM user_id"
+        enum status "REPORTED_UNVERIFIED | ..."
+        timestamptz created_at
+    }
+    CITIZEN_DISPOSAL_LINKS {
+        uuid id PK
+        uuid user_id FK "ON DELETE CASCADE"
+        uuid disposal_record_id UK,FK "ON DELETE RESTRICT"
+        timestamptz linked_at
+        enum link_origin
+    }
+
+    AUTH_USERS ||--o{ AUTH_SESSIONS : possui
+    AUTH_USERS ||--o{ POINT_MANAGERS : gerencia
+    COLLECTION_POINTS ||--o{ POINT_MANAGERS : possui
+    COLLECTION_POINTS ||--o{ DISPOSAL_RECORDS : recebe_relato
+    AUTH_USERS ||--o{ CITIZEN_DISPOSAL_LINKS : vincula_opcionalmente
+    DISPOSAL_RECORDS ||--o| CITIZEN_DISPOSAL_LINKS : associado_no_maximo_um

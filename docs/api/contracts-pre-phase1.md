@@ -1,0 +1,161 @@
+# Contratos de API e Matriz de Permissões (Proposta Pré-Fase 1)
+
+**Status:** Proposta formal pré-Fase 1 — pendente aprovação antes da implementação  
+**Referências:** [ADR-013](../architecture/ADR-013-contas-opcionais-cidadao-e-historico.md), [data-model-and-privacy-pre-phase1.md](../architecture/data-model-and-privacy-pre-phase1.md), [04_CONTRATOS_API_E_DADOS.md](../../../EcoCircuito/EcoCircuito_Pacote_Arquitetura/04_CONTRATOS_API_E_DADOS.md)
+
+---
+
+## 1. Inventário de Rotas: Implementadas vs. Propostas
+
+> [!WARNING]
+> **Estado real do repositório na Fase 0 (`88aaa7e` / `b045e86`):** apenas as rotas de health check (`backend/app/core/health.py`) existem atualmente no FastAPI. Todas as rotas de autenticação, busca, capacidade, descarte e educação listadas abaixo são **propostas** para as Fases 1–5.
+
+| Rota | Estado atual | Fase alvo |
+| :--- | :--- | :--- |
+| `GET /api/v1/health/live` | **Implementada (Fase 0)** | Fase 0 |
+| `GET /api/v1/health/ready` | **Implementada (Fase 0)** | Fase 0 |
+| `GET /api/v1/auth/csrf` | **Proposta** | Fase 1 |
+| `POST /api/v1/auth/register` | **Proposta (nova decisão `CITIZEN`)** | Fase 1 |
+| `POST /api/v1/auth/login` | **Proposta** | Fase 1 |
+| `POST /api/v1/auth/logout` | **Proposta** | Fase 1 |
+| `POST /api/v1/auth/refresh` | **Proposta** | Fase 1 |
+| `GET /api/v1/auth/me` | **Proposta** | Fase 1 |
+| `DELETE /api/v1/auth/me` | **Proposta (nova decisão LGPD)** | Fase 1 |
+| `GET /api/v1/points/search`, `GET /api/v1/points/{id}`, `GET /api/v1/materials` | **Proposta** | Fase 3 |
+| `PATCH /api/v1/points/{id}/capacity`, gestão de pontos | **Proposta** | Fase 2 |
+| `POST /api/v1/disposals`, `POST /api/v1/disposals/lookup` | **Proposta** | Fase 4 |
+| `GET /api/v1/disposals/history`, `GET /api/v1/disposals/history/{id}`, `DELETE /api/v1/disposals/history/{id}` | **Proposta (nova decisão `RF04-REV`)** | Fase 4 |
+| `GET /api/v1/education/articles` | **Proposta** | Fase 5 |
+
+---
+
+## 2. Contratos Propostos — Autenticação (`auth`)
+
+### `GET /api/v1/auth/csrf`
+- **Acesso:** Público.
+- **Comportamento:** Define cookie `csrf_token` (`SameSite=Lax`, `Secure` em produção, legível por JS apenas se double-submit, ou devolvido no body para header `X-CSRF-Token`).
+- **Resposta `200 OK`:** `{ "csrf_token": "<token>" }`.
+
+### `POST /api/v1/auth/register` (restrito exclusivamente a `CITIZEN`)
+- **Acesso:** Público (protegido por `Origin` + `X-CSRF-Token` + rate limit estrito por IP).
+- **Schema Pydantic (`extra="forbid"`):**
+  ```json
+  {
+    "email": "cidadao@exemplo.com",
+    "password": "SenhaForte!2026",
+    "display_name": "Ana",
+    "consent_privacy": true
+  }
+  ```
+- **Regras obrigatórias:**
+  - Qualquer envio de `role`, `is_admin`, `point_ids` ou campos desconhecidos retorna **`422 Unprocessable Entity`** (`extra="forbid"`).
+  - O backend fixa `role = "CITIZEN"`. **Nunca** cria `POINT_MANAGER` nem `ADMIN`.
+  - `consent_privacy` deve ser obrigatoriamente `true`; se `false`, retorna `422`.
+  - Para mitigar enumeração de e-mails, avaliar resposta genérica ou retorno controlado com throttle; se retornar conflito no MVP, manter rate limit + mensagem neutra sem confirmar dados adicionais da conta.
+- **Resposta `201 Created`:** define cookies `HttpOnly` de sessão (`access_token`, `refresh_token`) e retorna `{ "id": "...", "role": "CITIZEN", "display_name": "Ana", "email_verified": false }` (sem retornar `password_hash`).
+
+### `POST /api/v1/auth/login`
+- **Acesso:** Público (com rate limit por IP + e-mail normalizado).
+- **Payload:** `{ "email": "...", "password": "..." }`.
+- **Comportamento:** valida Argon2id em tempo seguro, gera `access_token` (15 min, `HttpOnly`) e `refresh_token` rotativo associado a `refresh_family_id` (`auth.auth_sessions`), aplicável a `CITIZEN`, `POINT_MANAGER` e `ADMIN`.
+- **Resposta `200 OK`:** `{ "id": "...", "role": "CITIZEN|POINT_MANAGER|ADMIN", "display_name": "...", "managed_point_ids": [...] }` (`managed_point_ids` vazio para `CITIZEN`).
+
+### `POST /api/v1/auth/refresh`
+- **Acesso:** Usuário com cookie de refresh válido + validação de `Origin`/`X-CSRF-Token`.
+- **Comportamento:** rotaciona `refresh_token`; se detectar reuso de token já rotacionado/revogado, **revoga toda a família (`refresh_family_id`)** e retorna `401 Unauthorized`.
+
+### `POST /api/v1/auth/logout`
+- **Acesso:** Autenticado (`X-CSRF-Token`).
+- **Comportamento:** revoga a sessão atual em `auth.auth_sessions` e limpa os cookies de autenticação (`Max-Age=0`).
+
+### `GET /api/v1/auth/me`
+- **Acesso:** Autenticado (`CITIZEN`, `POINT_MANAGER`, `ADMIN`).
+- **Resposta `200 OK`:** `{ "id": "...", "email": "...", "display_name": "...", "role": "...", "email_verified": false, "managed_point_ids": [...] }`.
+
+### `DELETE /api/v1/auth/me` (Exclusão definitiva LGPD)
+- **Acesso:** Autenticado como `CITIZEN` (para `POINT_MANAGER`/`ADMIN`, exigir desligamento administrativo prévio de pontos vinculados ou fluxo próprio para evitar deixar pontos ativos órfãos).
+- **Regras de segurança:** exigir **reautenticação recente** ou confirmação explícita de senha no corpo (`{ "current_password": "...", "confirm_deletion": true }`) + `X-CSRF-Token`.
+- **Efeito transacional:**
+  1. Revoga todas as linhas do usuário em `auth.auth_sessions`.
+  2. Exclui todos os vínculos pessoais em `registry.citizen_disposal_links` (`ON DELETE CASCADE`).
+  3. Remove/anonimiza dados pessoais em `auth.users`.
+  4. **Preserva** `registry.disposal_records` intactos e sem qualquer identificador pessoal.
+  5. Limpa cookies e retorna `204 No Content`.
+
+---
+
+## 3. Contratos Propostos — Descarte e Histórico (`registry`)
+
+### `POST /api/v1/disposals`
+- **Acesso:** Visitante anônimo **ou** `CITIZEN` autenticado. (Opcionalmente aceita header `Idempotency-Key`.)
+- **Payload:**
+  ```json
+  {
+    "point_id": "uuid",
+    "material_id": "uuid",
+    "quantity": 2.0,
+    "unit": "UNIT",
+    "notes": "Monitor LCD sem cabo",
+    "link_to_account": false
+  }
+  ```
+- **Regras:**
+  - Se não houver usuário autenticado (ou `link_to_account` for `false`): grava **somente** em `registry.disposal_records` com `status = "REPORTED_UNVERIFIED"` e retorna `receipt_protocol` **uma única vez**.
+  - Se houver usuário autenticado com papel `CITIZEN` **e** `link_to_account === true`: na mesma transação, grava `registry.disposal_records` e cria registro em `registry.citizen_disposal_links(user_id, disposal_record_id, link_origin='AUTHENTICATED_SUBMIT')`.
+  - Se um `POINT_MANAGER` autenticado tentar usar `link_to_account: true` em ponto que ele mesmo gerencia, **bloquear ou impedir mistura de papéis operacionais** (ou exigir que gestor use conta pessoal separada caso queira histórico como cidadão — decisão a confirmar com a equipe).
+- **Resposta `201 Created`:**
+  ```json
+  {
+    "disposal_id": "uuid",
+    "status": "REPORTED_UNVERIFIED",
+    "linked_to_account": false,
+    "receipt_protocol": "ECO-9F3K-7M2P-4Q8X",
+    "created_at": "2026-11-30T21:00:00Z"
+  }
+  ```
+
+### `POST /api/v1/disposals/lookup`
+- **Acesso:** Público (rate limit rigoroso por IP para impedir brute-force de protocolos).
+- **Por que `POST` em vez de `GET ?protocol=...`?** Evita que o código do protocolo apareça em URLs, logs de proxy, histórico do navegador e headers `Referer`.
+- **Payload:** `{ "receipt_protocol": "ECO-9F3K-7M2P-4Q8X" }`.
+- **Resposta `200 OK`:** retorna resumo **não pessoal** (`point_name`, `material_name`, `quantity`, `unit`, `status`, `created_at`). Retorna `404` genérico se inválido.
+
+### `GET /api/v1/disposals/history`
+- **Acesso:** Exclusivo `CITIZEN` autenticado (`403` para `POINT_MANAGER` ou `ADMIN` nesta rota pessoal, ou escopo estrito ao próprio `user_id` sem jamais permitir parâmetro `?user_id=...`).
+- **Query params permitidos:** `page`, `page_size`, `status` (filtro opcional). **Nunca** aceitar `user_id` na query string.
+- **Resposta `200 OK`:** lista paginada somente dos registros em `registry.citizen_disposal_links WHERE user_id = current_user.id`.
+
+### `GET /api/v1/disposals/history/{disposal_id}`
+- **Acesso:** Exclusivo `CITIZEN` dono do vínculo. Se não existir vínculo para `(current_user.id, disposal_id)`, retornar **`404 Not Found`** (anti-IDOR).
+
+### `DELETE /api/v1/disposals/history/{disposal_id}`
+- **Acesso:** Exclusivo `CITIZEN` dono do vínculo (`X-CSRF-Token`).
+- **Comportamento:** executa `DELETE FROM registry.citizen_disposal_links WHERE user_id = current_user.id AND disposal_record_id = :disposal_id`. Não apaga o `disposal_record`. Retorna `204 No Content`.
+
+---
+
+## 4. Matriz de Permissões (RBAC + Ownership)
+
+| Ação / Recurso | `ANONYMOUS` | `CITIZEN` | `POINT_MANAGER` | `ADMIN` |
+| :--- | :---: | :---: | :---: | :---: |
+| Buscar pontos públicos / materiais / artigos educativos | Permitido | Permitido | Permitido | Permitido |
+| Consultar estatísticas públicas agregadas | Permitido | Permitido | Permitido | Permitido |
+| Registrar descarte anônimo (`link_to_account=false`) | Permitido | Permitido | Permitido (sem vínculo) | Permitido (sem vínculo) |
+| Consultar descarte por protocolo (`POST /disposals/lookup`) | Permitido | Permitido | Permitido | Permitido |
+| Criar conta via `POST /api/v1/auth/register` (`CITIZEN`) | Permitido | N/A | N/A | N/A |
+| Registrar descarte vinculado (`link_to_account=true`) | Negado (`401`) | Permitido | Negado (`403` recomendado) | Negado (`403` recomendado) |
+| Ler / desvincular próprio histórico (`GET/DELETE /disposals/history*`) | Negado (`401`) | Somente próprio (`user_id == sub`) | Negado (`403`) | Negado (`403`) |
+| Ler histórico pessoal de outro cidadão | Negado (`401`) | Negado (`404` anti-IDOR) | Negado (`403/404`) | Negado (`403` por padrão) |
+| Excluir própria conta cidadão (`DELETE /api/v1/auth/me`) | Negado (`401`) | Permitido | Fluxo admin específico | Fluxo admin específico |
+| Atualizar capacidade/status de ponto (`PATCH /points/{id}/capacity`) | Negado (`401`) | Negado (`403`) | Somente pontos em `point_managers` | Permitido (auditado) |
+| Criar/verificar pontos e aprovar/vincular `POINT_MANAGER` | Negado (`401`) | Negado (`403`) | Negado (`403`) | Permitido (auditado) |
+| Visualizar números brutos internos de capacidade de um ponto | Negado | Negado | Somente próprios pontos | Permitido |
+
+---
+
+## 5. Questão Arquitetural em Aberto: Confirmação de E-mail e Recuperação de Senha
+
+| Mecanismo | Risco se omitido | Custo no MVP | Decisão recomendada |
+| :--- | :--- | :--- | :--- |
+| **Confirmação de e-mail (`email_verified_at`)** | Alguém pode cadastrar e-mail de terceiro e bloquear aquele e-mail na tabela `auth.users`, além de não haver canal verificado para recuperação. | Exige provedor SMTP/transacional + tokens de verificação + tela de reenvio. | **No MVP acadêmico:** manter coluna `email_verified_at` no schema desde a Fase 1, mas permitir login inicial se não houver servidor SMTP configurado em ambiente local/acadêmico (ou habilitar flag `AUTH_REQUIRE_EMAIL_VERIFICATION=false` em dev/MVP e `true` quando SMTP estiver disponível). **Decisão pendente de aprovação da equipe.** |
+| **Recuperação de senha ("Esqueci minha senha")** | Usuários que esquecerem a senha perdem acesso ao histórico pessoal e precisam criar outra conta. | Exige envio seguro de e-mail com token temporário hashado de uso único (nunca link previsível). | **Post-MVP (ou Fase 1b se houver SMTP):** documentar endpoint `POST /api/v1/auth/password-reset/request` e `/confirm` sem implementar SMTP fake no MVP; em ambiente acadêmico controlado sem SMTP, administrador não deve "ler senhas" — no máximo acionar reset seguro ou desativação. |

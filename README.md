@@ -38,7 +38,7 @@ Para garantir a eficiência da solução, a plataforma contará com os seguintes
 
 A arquitetura implementada segue o padrão de **Monólito Modular Orientado a Eventos (Clean Architecture)** com **FastAPI (Python)**, **PostgreSQL + PostGIS** (uma única instância física com schemas lógicos separados: `location` para Location DB, `geo` para GeoDB, além de `auth`, `registry`, `education` e `shared`), e **React + Vite + TypeScript** em mesma origem lógica via proxy `/api`.
 
-> Consulte os detalhes em [docs/architecture/module-boundaries.md](docs/architecture/module-boundaries.md), [docs/architecture/ADRs.md](docs/architecture/ADRs.md) e [docs/security/phase0-baseline.md](docs/security/phase0-baseline.md).
+> Consulte os detalhes em [docs/architecture/module-boundaries.md](docs/architecture/module-boundaries.md), [docs/architecture/ADRs.md](docs/architecture/ADRs.md) e [docs/security/phase0-baseline.md](docs/security/phase0-baseline.md). Para a revisão arquitetural pré-Fase 1 (contas opcionais de cidadão e histórico), veja também [docs/architecture/ADR-013-contas-opcionais-cidadao-e-historico.md](docs/architecture/ADR-013-contas-opcionais-cidadao-e-historico.md), [docs/requirements/user-stories-revisao-pre-fase1.md](docs/requirements/user-stories-revisao-pre-fase1.md) e [docs/api/contracts-pre-phase1.md](docs/api/contracts-pre-phase1.md).
 
 ### Execução com Docker Compose (Windows PowerShell e Linux/macOS)
 
