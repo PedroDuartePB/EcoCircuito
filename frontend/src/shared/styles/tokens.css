@@ -1,30 +1,98 @@
 :root {
-  --bg-page: #f7f9f7;
-  --bg-surface: #ffffff;
-  --text-primary: #142117;
-  --text-secondary: #374b3b;
-  --accent-primary: #146c43;
-  --accent-primary-hover: #0f5132;
-  --border-color: #c2d1c5;
-  --status-ok-bg: #d1e7dd;
-  --status-ok-text: #0f5132;
-  --status-err-bg: #f8d7da;
-  --status-err-text: #842029;
+  --surface-page: 248 250 248;
+  --surface-card: 255 255 255;
+  --surface-subtle: 248 250 252;
+  --surface-muted: 241 245 249;
+  --surface-hero-from: 238 247 241;
+  --surface-hero-via: 244 250 246;
+  --surface-hero-to: 237 246 241;
+  --surface-brand: 20 83 45;
+  --surface-brand-soft: 232 245 237;
+
+  --ink-base: 30 41 59;
+  --ink-heading: 20 83 45;
+  --ink-muted: 71 85 105;
+  --ink-subtle: 100 116 139;
+  --ink-accent: 21 128 61;
+  --ink-on-brand: 255 255 255;
+  --ink-on-brand-muted: 220 252 231;
+
+  --action-primary: 20 83 45;
+  --action-primary-hover: 22 101 52;
+  --action-primary-fg: 255 255 255;
+  --action-cta: 243 183 43;
+  --action-cta-hover: 219 163 33;
+  --action-cta-fg: 15 23 42;
+
+  --edge-subtle: 226 232 240;
+  --edge-strong: 203 213 225;
+  --edge-brand: 187 247 208;
+
+  --status-ok-bg: 236 253 245;
+  --status-ok-fg: 6 95 70;
+  --status-ok-border: 167 243 208;
+
+  --status-warn-bg: 255 251 235;
+  --status-warn-fg: 146 64 14;
+  --status-warn-border: 253 230 138;
+
+  --status-err-bg: 255 241 242;
+  --status-err-fg: 159 18 57;
+  --status-err-border: 254 205 211;
+
+  --status-info-bg: 240 249 255;
+  --status-info-fg: 7 89 133;
+  --status-info-border: 186 230 253;
+
   --focus-ring: #0a58ca;
 }
 
 [data-contrast="high"] {
-  --bg-page: #000000;
-  --bg-surface: #0a0a0a;
-  --text-primary: #ffffff;
-  --text-secondary: #f2f2f2;
-  --accent-primary: #ffd500;
-  --accent-primary-hover: #ffe666;
-  --border-color: #ffffff;
-  --status-ok-bg: #003b1a;
-  --status-ok-text: #9cffc4;
-  --status-err-bg: #4d0000;
-  --status-err-text: #ffb3b3;
+  --surface-page: 0 0 0;
+  --surface-card: 13 13 13;
+  --surface-subtle: 24 24 24;
+  --surface-muted: 36 36 36;
+  --surface-hero-from: 13 13 13;
+  --surface-hero-via: 13 13 13;
+  --surface-hero-to: 13 13 13;
+  --surface-brand: 13 13 13;
+  --surface-brand-soft: 32 32 32;
+
+  --ink-base: 255 255 255;
+  --ink-heading: 255 255 255;
+  --ink-muted: 229 231 235;
+  --ink-subtle: 209 213 219;
+  --ink-accent: 255 213 0;
+  --ink-on-brand: 255 255 255;
+  --ink-on-brand-muted: 243 244 246;
+
+  --action-primary: 255 213 0;
+  --action-primary-hover: 255 230 102;
+  --action-primary-fg: 0 0 0;
+  --action-cta: 255 213 0;
+  --action-cta-hover: 255 230 102;
+  --action-cta-fg: 0 0 0;
+
+  --edge-subtle: 255 255 255;
+  --edge-strong: 255 213 0;
+  --edge-brand: 255 213 0;
+
+  --status-ok-bg: 0 46 20;
+  --status-ok-fg: 156 255 196;
+  --status-ok-border: 156 255 196;
+
+  --status-warn-bg: 51 34 0;
+  --status-warn-fg: 255 213 0;
+  --status-warn-border: 255 213 0;
+
+  --status-err-bg: 64 0 12;
+  --status-err-fg: 255 179 179;
+  --status-err-border: 255 179 179;
+
+  --status-info-bg: 0 34 56;
+  --status-info-fg: 147 224 255;
+  --status-info-border: 147 224 255;
+
   --focus-ring: #00e5ff;
 }
 
@@ -39,12 +107,9 @@ body {
   margin: 0;
   padding: 0;
   min-width: 320px;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  background-color: var(--bg-page);
-  color: var(--text-primary);
   overflow-x: hidden;
+  background-color: rgb(var(--surface-page));
+  color: rgb(var(--ink-base));
 }
 
 :focus-visible {
@@ -52,100 +117,29 @@ body {
   outline-offset: 2px;
 }
 
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0;
-  background: var(--accent-primary);
+select option {
+  background-color: rgb(var(--surface-card));
+  color: rgb(var(--ink-base));
+}
+
+[data-contrast="high"] .leaflet-popup-content-wrapper,
+[data-contrast="high"] .leaflet-popup-tip {
+  background-color: rgb(var(--surface-card));
+  color: rgb(var(--ink-base));
+  border: 1px solid rgb(var(--edge-subtle));
+}
+
+[data-contrast="high"] .leaflet-control-attribution {
+  background-color: rgba(0, 0, 0, 0.9);
   color: #ffffff;
-  padding: 0.75rem 1rem;
-  font-weight: 700;
-  z-index: 100;
 }
 
-[data-contrast="high"] .skip-link {
-  color: #000000;
+[data-contrast="high"] .leaflet-control-attribution a {
+  color: #ffd500;
 }
 
-.skip-link:focus {
-  left: 0.5rem;
-  top: 0.5rem;
+[data-contrast="high"] .leaflet-bar a {
+  background-color: rgb(var(--surface-card));
+  color: rgb(var(--ink-base));
+  border-color: rgb(var(--edge-subtle));
 }
-
-.app-shell {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-.app-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 2px solid var(--border-color);
-}
-
-.app-title {
-  margin: 0;
-  font-size: 1.5rem;
-}
-
-.contrast-button {
-  min-height: 44px;
-  padding: 0.5rem 1rem;
-  font-size: 1rem;
-  font-weight: 600;
-  border: 2px solid var(--border-color);
-  border-radius: 0.5rem;
-  background-color: var(--bg-surface);
-  color: var(--text-primary);
-  cursor: pointer;
-}
-
-.card {
-  margin-top: 1.25rem;
-  padding: 1rem;
-  background-color: var(--bg-surface);
-  border: 2px solid var(--border-color);
-  border-radius: 0.5rem;
-}
-
-.status-badge {
-  display: inline-block;
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.375rem;
-  font-weight: 700;
-  border: 1px solid var(--border-color);
-}
-
-.status-badge--ok {
-  background-color: var(--status-ok-bg);
-  color: var(--status-ok-text);
-}
-
-.status-badge--error {
-  background-color: var(--status-err-bg);
-  color: var(--status-err-text);
-}
-
-.app-footer {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border-color);
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-}
-
-@media (min-width: 768px) {
-  .app-shell {
-    padding: 1.5rem 2rem;
-  }
-
-  .app-title {
-    font-size: 1.75rem;
-  }
-}
-
