@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -12,29 +11,33 @@ from alembic import command
 from app.bootstrap import create_app
 from app.core.config import Settings
 from app.core.database import REQUIRED_SCHEMAS, create_db_engine
+from tests.db_guard import resolve_test_database_url
 
 pytestmark = pytest.mark.integration
 
 
-def _get_test_db_url() -> str:
-    url = os.getenv("TEST_DATABASE_URL") or os.getenv("DATABASE_URL")
-    if not url:
-        pytest.fail("TEST_DATABASE_URL deve estar definida para testes de integração PostGIS.")
-    return url
+def _get_validated_test_db_url() -> str:
+    try:
+        return resolve_test_database_url()
+    except ValueError as exc:
+        pytest.fail(str(exc))
 
 
-def test_alembic_creates_postgis_and_logical_schemas() -> None:
-    db_url = _get_test_db_url()
+def test_alembic_creates_postgis_and_logical_schemas(monkeypatch: pytest.MonkeyPatch) -> None:
+    db_url = _get_validated_test_db_url()
     backend_dir = Path(__file__).resolve().parents[2]
     alembic_cfg = Config(str(backend_dir / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(backend_dir / "alembic"))
 
-    os.environ["MIGRATION_DATABASE_URL"] = db_url
+    monkeypatch.setenv("MIGRATION_DATABASE_URL", db_url)
     command.upgrade(alembic_cfg, "head")
 
     engine = create_db_engine(db_url)
     try:
         with engine.connect() as conn:
+            current_db = conn.execute(text("SELECT current_database()")).scalar_one()
+            assert current_db == "ecocircuito_test"
+
             postgis_version = conn.execute(text("SELECT PostGIS_Version()")).scalar_one_or_none()
             assert postgis_version, "PostGIS_Version() deve retornar versão ativa."
 
@@ -69,7 +72,7 @@ def test_alembic_creates_postgis_and_logical_schemas() -> None:
 
 
 def test_health_ready_endpoint_reports_postgis_and_schemas() -> None:
-    db_url = _get_test_db_url()
+    db_url = _get_validated_test_db_url()
     settings = Settings(
         environment="test",
         database_url=db_url,
@@ -85,4 +88,3 @@ def test_health_ready_endpoint_reports_postgis_and_schemas() -> None:
     assert data["database"] == "ok"
     assert data["postgis_version"]
     assert set(data["schemas"]) == set(REQUIRED_SCHEMAS)
-

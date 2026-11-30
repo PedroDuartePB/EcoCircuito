@@ -14,13 +14,13 @@ jobs:
       postgres:
         image: postgis/postgis:16-3.4
         env:
-          POSTGRES_DB: ecocircuito
+          POSTGRES_DB: ecocircuito_test
           POSTGRES_USER: ecocircuito_migrator
           POSTGRES_PASSWORD: ci_migrator_password
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U ecocircuito_migrator -d ecocircuito && psql -U ecocircuito_migrator -d ecocircuito -tAc 'SELECT PostGIS_Version();'"
+          --health-cmd="pg_isready -U ecocircuito_migrator -d ecocircuito_test && psql -U ecocircuito_migrator -d ecocircuito_test -tAc 'SELECT PostGIS_Version();'"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=12
@@ -49,12 +49,12 @@ jobs:
 
       - name: Executar migrações Alembic (PostGIS + Schemas)
         env:
-          MIGRATION_DATABASE_URL: postgresql+psycopg://ecocircuito_migrator:ci_migrator_password@localhost:5432/ecocircuito
+          MIGRATION_DATABASE_URL: postgresql+psycopg://ecocircuito_migrator:ci_migrator_password@localhost:5432/ecocircuito_test
         run: alembic upgrade head
 
       - name: Executar testes unitários e integração PostGIS
         env:
-          TEST_DATABASE_URL: postgresql+psycopg://ecocircuito_migrator:ci_migrator_password@localhost:5432/ecocircuito
+          TEST_DATABASE_URL: postgresql+psycopg://ecocircuito_migrator:ci_migrator_password@localhost:5432/ecocircuito_test
         run: pytest -v
 
   frontend:

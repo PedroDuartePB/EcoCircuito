@@ -15,5 +15,8 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
 
     GRANT CONNECT ON DATABASE "${POSTGRES_DB}" TO "${APP_USER}";
     CREATE EXTENSION IF NOT EXISTS postgis;
+
+    SELECT 'CREATE DATABASE ecocircuito_test OWNER ' || quote_ident('${POSTGRES_USER}')
+    WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'ecocircuito_test')\gexec
 EOSQL
 
