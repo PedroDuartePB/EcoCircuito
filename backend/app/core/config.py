@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 EnvironmentType = Literal["development", "test", "production"]
 
@@ -43,10 +43,25 @@ class Settings(BaseSettings):
     csrf_secret_key: str = Field(
         default="dev-only-unsafe-csrf-secret-change-in-production-32c"
     )
+    csrf_token_ttl_seconds: int = Field(default=7200, ge=300, le=86400)
 
-    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    allowed_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5174",
+        ]
+    )
+    trusted_proxy_cidrs: Annotated[list[str], NoDecode] = Field(default_factory=list)
 
-    @field_validator("allowed_origins", mode="before")
+    auth_rate_limit_window_seconds: int = Field(default=60, ge=10, le=3600)
+    auth_rate_limit_login_max: int = Field(default=10, ge=1, le=500)
+    auth_rate_limit_register_max: int = Field(default=5, ge=1, le=200)
+    auth_rate_limit_refresh_max: int = Field(default=20, ge=1, le=500)
+    auth_rate_limit_delete_max: int = Field(default=5, ge=1, le=100)
+
+    @field_validator("allowed_origins", "trusted_proxy_cidrs", mode="before")
     @classmethod
     def parse_allowed_origins(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
@@ -83,6 +98,10 @@ class Settings(BaseSettings):
     @property
     def refresh_cookie_name(self) -> str:
         return "__Host-ec_refresh" if self.is_production else "ec_refresh_dev"
+
+    @property
+    def csrf_cookie_name(self) -> str:
+        return "__Host-ec_csrf" if self.is_production else "ec_csrf_dev"
 
 
 @lru_cache

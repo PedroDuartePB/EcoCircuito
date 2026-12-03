@@ -24,6 +24,16 @@ def test_wildcard_origin_rejected() -> None:
         Settings(allowed_origins="*")
 
 
+def test_comma_separated_origins_and_empty_trusted_proxies_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "")
+    parsed = Settings()
+    assert parsed.allowed_origins == ["http://localhost:5173", "http://127.0.0.1:5173"]
+    assert parsed.trusted_proxy_cidrs == []
+
+
 def test_cookie_names_differ_between_dev_and_prod() -> None:
     dev = Settings(environment="development")
     prod = Settings(

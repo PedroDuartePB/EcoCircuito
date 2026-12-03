@@ -12,6 +12,14 @@ from app.core.errors import register_exception_handlers
 from app.core.health import router as health_router
 from app.core.logging import configure_logging
 from app.core.security_headers import RequestIdMiddleware, SecurityHeadersMiddleware
+from app.modules.auth.application.use_cases import AuthService
+from app.modules.auth.infrastructure.security import (
+    Argon2PasswordHasher,
+    CsrfTokenManager,
+    InMemoryRateLimiter,
+    JwtAndRefreshTokenService,
+)
+from app.modules.auth.presentation.router import router as auth_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,12 +29,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     db_engine = create_db_engine(resolved_settings.database_url)
     session_factory = create_session_factory(db_engine)
+    password_hasher = Argon2PasswordHasher()
+    token_service = JwtAndRefreshTokenService(resolved_settings)
+    csrf_manager = CsrfTokenManager(resolved_settings)
+    rate_limiter = InMemoryRateLimiter()
+    auth_service = AuthService(
+        session_factory=session_factory,
+        settings=resolved_settings,
+        password_hasher=password_hasher,
+        token_service=token_service,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = resolved_settings
         app.state.db_engine = db_engine
         app.state.session_factory = session_factory
+        app.state.auth_service = auth_service
+        app.state.csrf_manager = csrf_manager
+        app.state.rate_limiter = rate_limiter
         try:
             yield
         finally:
@@ -46,6 +67,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved_settings
     app.state.db_engine = db_engine
     app.state.session_factory = session_factory
+    app.state.auth_service = auth_service
+    app.state.csrf_manager = csrf_manager
+    app.state.rate_limiter = rate_limiter
 
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestIdMiddleware)
@@ -59,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.include_router(health_router)
+    app.include_router(auth_router)
 
     return app
 

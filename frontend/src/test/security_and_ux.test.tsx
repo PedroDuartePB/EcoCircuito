@@ -174,17 +174,35 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
     expect(screen.queryByText(/ECO-202/i)).not.toBeInTheDocument();
   });
 
-  it("AuthModal não simula login bem-sucedido nem permite autocadastro de gestor", async () => {
+  it("AuthModal no modo responsável não simula login nem permite autocadastro de gestor", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: "HTTP_401",
+            message: "E-mail ou senha inválidos.",
+          },
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } }
+      )
+    );
     const user = userEvent.setup();
-    render(<AuthModal isOpen={true} onClose={vi.fn()} />);
+    render(
+      <AuthModal
+        isOpen={true}
+        audience="manager"
+        onAudienceChange={vi.fn()}
+        onClose={vi.fn()}
+        onAuthSuccess={vi.fn()}
+      />
+    );
 
-    expect(screen.queryByText(/Cadastre-se/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Criar conta opcional/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/E-mail institucional/i), "gestora@example.org");
     await user.type(screen.getByLabelText(/Senha/i), "SenhaSegura123");
-    await user.click(screen.getByRole("button", { name: /Entrar/i }));
+    await user.click(screen.getByRole("button", { name: /^Entrar$/i }));
 
     expect(screen.queryByText(/Login realizado com sucesso/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(/Autenticação em desenvolvimento/i);
   });
 });

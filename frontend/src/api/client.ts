@@ -179,3 +179,23 @@ export async function fetchApiReadiness(signal?: AbortSignal): Promise<ReadyStat
     signal,
   });
 }
+
+export async function ensureCsrfToken(signal?: AbortSignal): Promise<string> {
+  if (inMemoryCsrfToken) {
+    return inMemoryCsrfToken;
+  }
+  const response = await apiClient.request<{ csrf_token: string }>("/auth/csrf", {
+    method: "GET",
+    credentials: "include",
+    signal,
+  });
+  if (!response?.csrf_token) {
+    throw new ApiError(
+      403,
+      "CSRF_TOKEN_MISSING",
+      "O servidor não retornou um token de proteção CSRF válido."
+    );
+  }
+  setCsrfToken(response.csrf_token);
+  return response.csrf_token;
+}

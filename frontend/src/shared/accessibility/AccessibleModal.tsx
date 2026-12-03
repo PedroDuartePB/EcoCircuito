@@ -20,6 +20,11 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -30,6 +35,9 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
     const focusFirst = () => {
       const container = containerRef.current;
       if (!container) return;
+      if (container.contains(document.activeElement) && document.activeElement !== container) {
+        return;
+      }
       const focusables = container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
       if (focusables.length > 0) {
         focusables[0].focus();
@@ -43,7 +51,7 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -74,7 +82,7 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
         previousFocusRef.current.focus();
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

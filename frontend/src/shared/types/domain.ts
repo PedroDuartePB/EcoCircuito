@@ -104,7 +104,18 @@ export interface DisposalReceiptResponse {
   createdAt: string;
 }
 
-/** Contrato futuro Fase 1/2 (dados privados restritos a gestor/admin autenticados) */
+export type UserRole = "CITIZEN" | "POINT_MANAGER" | "ADMIN";
+
+export interface AuthenticatedUser {
+  id: string;
+  email: string;
+  display_name: string | null;
+  role: UserRole;
+  email_verified: boolean;
+  managed_point_ids: string[];
+}
+
+/** Contrato futuro Fase 2 (dados privados restritos a gestor/admin autenticados) */
 export interface ManagerPointCapacity {
   pointId: string;
   materialId: string;

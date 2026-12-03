@@ -7,20 +7,20 @@
 
 ## 1. Inventário de Rotas: Implementadas vs. Propostas
 
-> [!WARNING]
-> **Estado real do repositório na Fase 0 (`88aaa7e` / `b045e86`):** apenas as rotas de health check (`backend/app/core/health.py`) existem atualmente no FastAPI. Todas as rotas de autenticação, busca, capacidade, descarte e educação listadas abaixo são **propostas** para as Fases 1–5.
+> [!NOTE]
+> **Atualização Pós-Implementação da Fase 1 (`feat/fase1-autenticacao`):** As rotas de health da Fase 0 e os endpoints `/api/v1/auth/*` descritos abaixo estão **implementados e testados** contra PostgreSQL (`ecocircuito_test`). As rotas de capacidade (Fase 2), busca geográfica (Fase 3), descarte/histórico (Fase 4) e educação (Fase 5) permanecem como **propostas não implementadas**.
 
 | Rota | Estado atual | Fase alvo |
 | :--- | :--- | :--- |
 | `GET /api/v1/health/live` | **Implementada (Fase 0)** | Fase 0 |
 | `GET /api/v1/health/ready` | **Implementada (Fase 0)** | Fase 0 |
-| `GET /api/v1/auth/csrf` | **Proposta** | Fase 1 |
-| `POST /api/v1/auth/register` | **Proposta (nova decisão `CITIZEN`)** | Fase 1 |
-| `POST /api/v1/auth/login` | **Proposta** | Fase 1 |
-| `POST /api/v1/auth/logout` | **Proposta** | Fase 1 |
-| `POST /api/v1/auth/refresh` | **Proposta** | Fase 1 |
-| `GET /api/v1/auth/me` | **Proposta** | Fase 1 |
-| `DELETE /api/v1/auth/me` | **Proposta (nova decisão LGPD)** | Fase 1 |
+| `GET /api/v1/auth/csrf` | **Implementada e Testada (Fase 1)** | Fase 1 |
+| `POST /api/v1/auth/register` | **Implementada e Testada (Fase 1 — apenas `CITIZEN`)** | Fase 1 |
+| `POST /api/v1/auth/login` | **Implementada e Testada (Fase 1)** | Fase 1 |
+| `POST /api/v1/auth/logout` | **Implementada e Testada (Fase 1)** | Fase 1 |
+| `POST /api/v1/auth/refresh` | **Implementada e Testada (Fase 1)** | Fase 1 |
+| `GET /api/v1/auth/me` | **Implementada e Testada (Fase 1)** | Fase 1 |
+| `DELETE /api/v1/auth/me` | **Implementada e Testada (Fase 1 — LGPD `CITIZEN`)** | Fase 1 |
 | `GET /api/v1/points/search`, `GET /api/v1/points/{id}`, `GET /api/v1/materials` | **Proposta** | Fase 3 |
 | `PATCH /api/v1/points/{id}/capacity`, gestão de pontos | **Proposta** | Fase 2 |
 | `POST /api/v1/disposals`, `POST /api/v1/disposals/lookup` | **Proposta** | Fase 4 |

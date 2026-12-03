@@ -7,8 +7,39 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.logging import request_id_ctx
+from app.modules.auth.domain.errors import (
+    AccountDeletionNotAllowedError,
+    AccountDisabledError,
+    AuthDomainError,
+    ConsentRequiredError,
+    DuplicateEmailError,
+    ForbiddenRoleError,
+    InvalidCredentialsError,
+    InvalidEmailError,
+    InvalidTokenError,
+    TokenReuseDetectedError,
+    WeakPasswordError,
+)
 
 logger = logging.getLogger("ecocircuito.errors")
+
+_AUTH_ERROR_STATUS_MAP: dict[type[AuthDomainError], int] = {
+    InvalidEmailError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    WeakPasswordError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ConsentRequiredError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    DuplicateEmailError: status.HTTP_409_CONFLICT,
+    InvalidCredentialsError: status.HTTP_401_UNAUTHORIZED,
+    InvalidTokenError: status.HTTP_401_UNAUTHORIZED,
+    TokenReuseDetectedError: status.HTTP_401_UNAUTHORIZED,
+    AccountDisabledError: status.HTTP_403_FORBIDDEN,
+    ForbiddenRoleError: status.HTTP_403_FORBIDDEN,
+    AccountDeletionNotAllowedError: status.HTTP_403_FORBIDDEN,
+}
+
+
+def resolve_auth_error_status(exc: AuthDomainError) -> int:
+    """Resolve código HTTP padronizado para erros de domínio de autenticação."""
+    return _AUTH_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
 
 
 class ServiceUnavailableError(Exception):
@@ -52,11 +83,20 @@ def register_exception_handlers(app: FastAPI) -> None:
         _request: Request, _exc: RequestValidationError
     ) -> JSONResponse:
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=build_error_payload(
                 code="VALIDATION_ERROR",
                 message="Os dados enviados são inválidos. Verifique os campos e tente novamente.",
             ),
+        )
+
+    @app.exception_handler(AuthDomainError)
+    async def handle_auth_domain_error(
+        _request: Request, exc: AuthDomainError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=resolve_auth_error_status(exc),
+            content=build_error_payload(code=exc.code, message=exc.message),
         )
 
     @app.exception_handler(HTTPException)
@@ -65,6 +105,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content=build_error_payload(code=f"HTTP_{exc.status_code}", message=detail),
+            headers=exc.headers,
         )
 
     @app.exception_handler(Exception)

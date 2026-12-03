@@ -1,13 +1,18 @@
 import React from "react";
 import { ArrowRight, Check, Lock } from "lucide-react";
+import { type AuthenticatedUser } from "../../../shared/types/domain";
 
 interface ManagementPreviewSectionProps {
+  currentUser?: AuthenticatedUser | null;
   onOpenManagerAuth: () => void;
 }
 
 export const ManagementPreviewSection: React.FC<ManagementPreviewSectionProps> = ({
+  currentUser = null,
   onOpenManagerAuth,
 }) => {
+  const isStaff = currentUser?.role === "POINT_MANAGER" || currentUser?.role === "ADMIN";
+  const isCitizen = currentUser?.role === "CITIZEN";
   return (
     <section id="para-responsaveis" className="py-16 sm:py-20 lg:py-24 bg-surface-card">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -57,14 +62,26 @@ export const ManagementPreviewSection: React.FC<ManagementPreviewSectionProps> =
               </div>
             </div>
 
-            <button
-              onClick={onOpenManagerAuth}
-              type="button"
-              className="px-8 py-3.5 bg-action-primary hover:bg-action-primaryHover text-action-primaryFg font-bold text-sm sm:text-base rounded-2xl shadow-md transition-all inline-flex items-center gap-2"
-            >
-              <span>Acessar área do responsável</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+            {isStaff ? (
+              <div className="p-4 rounded-2xl bg-status-okBg border border-status-okBorder text-xs text-status-okFg font-semibold">
+                Sessão institucional ativa ({currentUser.role}). Os controles reais de capacidade
+                serão conectados na Fase 2.
+              </div>
+            ) : isCitizen ? (
+              <div className="p-4 rounded-2xl bg-surface-subtle border border-edge-subtle text-xs text-ink-muted">
+                Você está autenticado como cidadão. O gerenciamento de pontos é restrito a contas
+                institucionais autorizadas.
+              </div>
+            ) : (
+              <button
+                onClick={onOpenManagerAuth}
+                type="button"
+                className="px-8 py-3.5 bg-action-primary hover:bg-action-primaryHover text-action-primaryFg font-bold text-sm sm:text-base rounded-2xl shadow-md transition-all inline-flex items-center gap-2"
+              >
+                <span>Acessar área do responsável</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
           </div>
 
           <div className="lg:col-span-7">

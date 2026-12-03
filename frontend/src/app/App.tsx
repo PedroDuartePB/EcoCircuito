@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ApiError, fetchApiReadiness } from "../api/client";
-import { AuthModal } from "../features/auth/components/AuthModal";
+import { AccountModal } from "../features/auth/components/AccountModal";
+import { AuthModal, type AuthAudience } from "../features/auth/components/AuthModal";
+import { logoutUser, restoreSessionIfPresent } from "../features/auth/services/authService";
 import { ManagementPreviewSection } from "../features/capacity/components/ManagementPreviewSection";
 import { CallToActionSection } from "../features/education/components/CallToActionSection";
 import { EducationSection } from "../features/education/components/EducationSection";
@@ -17,6 +19,7 @@ import { Footer } from "../shared/components/Footer";
 import { Header } from "../shared/components/Header";
 import { isDemoModeEnabled } from "../shared/config/dataMode";
 import {
+  type AuthenticatedUser,
   type GeoCoordinates,
   type PointSearchFilters,
   type PublicCollectionPoint,
@@ -41,7 +44,10 @@ export const App: React.FC = () => {
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null);
   const [targetPointForDisposal, setTargetPointForDisposal] =
     useState<PublicCollectionPoint | null>(null);
+  const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authAudience, setAuthAudience] = useState<AuthAudience>("citizen");
+  const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const loadPoints = useCallback(
     async (
@@ -87,9 +93,29 @@ export const App: React.FC = () => {
       });
 
     void loadPoints(INITIAL_FILTERS, null, controller.signal);
+    restoreSessionIfPresent(controller.signal)
+      .then((user) => setCurrentUser(user))
+      .catch(() => {
+        // Navegação pública permanece disponível mesmo se sessão ou API estiver indisponível
+        setCurrentUser(null);
+      });
 
     return () => controller.abort();
   }, [loadPoints]);
+
+  const handleOpenAuth = useCallback((audience: AuthAudience) => {
+    setAuthAudience(audience);
+    setAuthModalOpen(true);
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await logoutUser();
+    } finally {
+      setCurrentUser(null);
+      setAccountModalOpen(false);
+    }
+  }, []);
 
   const handleHeroSearch = (searchData: { locationQuery: string; materialType: string }) => {
     const updated: PointSearchFilters = {
@@ -140,7 +166,13 @@ export const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-surface-page text-ink-base">
       <DemoBanner demoMode={demoMode} health={health} />
-      <Header onOpenManagerAuth={() => setAuthModalOpen(true)} />
+      <Header
+        currentUser={currentUser}
+        onOpenCitizenAuth={() => handleOpenAuth("citizen")}
+        onOpenManagerAuth={() => handleOpenAuth("manager")}
+        onOpenAccount={() => setAccountModalOpen(true)}
+        onLogout={handleLogout}
+      />
 
       <main id="conteudo-principal" className="flex-grow" tabIndex={-1}>
         <HeroSection
@@ -179,7 +211,10 @@ export const App: React.FC = () => {
 
         <ImpactSection />
 
-        <ManagementPreviewSection onOpenManagerAuth={() => setAuthModalOpen(true)} />
+        <ManagementPreviewSection
+          currentUser={currentUser}
+          onOpenManagerAuth={() => handleOpenAuth("manager")}
+        />
 
         <SDGSection />
 
@@ -201,7 +236,21 @@ export const App: React.FC = () => {
 
       <Footer />
 
-      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <AuthModal
+        isOpen={authModalOpen}
+        audience={authAudience}
+        onAudienceChange={setAuthAudience}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={(user) => setCurrentUser(user)}
+      />
+
+      <AccountModal
+        isOpen={accountModalOpen}
+        user={currentUser}
+        onClose={() => setAccountModalOpen(false)}
+        onLogout={handleLogout}
+        onAccountDeleted={() => setCurrentUser(null)}
+      />
     </div>
   );
 };

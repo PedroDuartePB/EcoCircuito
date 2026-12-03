@@ -1,13 +1,24 @@
 import React, { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { LogOut, Menu, UserCircle2, X } from "lucide-react";
 import { ContrastToggle } from "../accessibility/ContrastToggle";
+import { type AuthenticatedUser } from "../types/domain";
 import { Logo } from "./Logo";
 
 interface HeaderProps {
+  currentUser: AuthenticatedUser | null;
+  onOpenCitizenAuth: () => void;
   onOpenManagerAuth: () => void;
+  onOpenAccount: () => void;
+  onLogout: () => Promise<void>;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenManagerAuth }) => {
+export const Header: React.FC<HeaderProps> = ({
+  currentUser,
+  onOpenCitizenAuth,
+  onOpenManagerAuth,
+  onOpenAccount,
+  onLogout,
+}) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -73,16 +84,47 @@ export const Header: React.FC<HeaderProps> = ({ onOpenManagerAuth }) => {
             </a>
           </nav>
 
-          <div className="hidden lg:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-2.5">
             <ContrastToggle />
 
-            <button
-              onClick={onOpenManagerAuth}
-              type="button"
-              className="px-4 py-2.5 text-sm font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all"
-            >
-              Área do responsável
-            </button>
+            {currentUser ? (
+              <>
+                <button
+                  onClick={onOpenAccount}
+                  type="button"
+                  className="px-3.5 py-2 text-xs font-bold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-all inline-flex items-center gap-2"
+                >
+                  <UserCircle2 className="w-4 h-4 text-ink-accent shrink-0" />
+                  <span>{currentUser.display_name || currentUser.email}</span>
+                </button>
+                <button
+                  onClick={() => void onLogout()}
+                  type="button"
+                  aria-label="Sair da conta"
+                  className="px-3.5 py-2 text-xs font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sair</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={onOpenCitizenAuth}
+                  type="button"
+                  className="px-3.5 py-2.5 text-sm font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-all"
+                >
+                  Entrar / Criar conta
+                </button>
+                <button
+                  onClick={onOpenManagerAuth}
+                  type="button"
+                  className="px-4 py-2.5 text-sm font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all"
+                >
+                  Área do responsável
+                </button>
+              </>
+            )}
           </div>
 
           <div className="flex items-center gap-2 lg:hidden">
@@ -140,16 +182,53 @@ export const Header: React.FC<HeaderProps> = ({ onOpenManagerAuth }) => {
               </a>
 
               <div className="pt-3 border-t border-edge-subtle flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onOpenManagerAuth();
-                  }}
-                  className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
-                >
-                  Área do responsável
-                </button>
+                {currentUser ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenAccount();
+                      }}
+                      className="w-full py-2.5 text-center font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-colors"
+                    >
+                      Minha conta ({currentUser.display_name || currentUser.email})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        void onLogout();
+                      }}
+                      className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
+                    >
+                      Sair da conta
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenCitizenAuth();
+                      }}
+                      className="w-full py-2.5 text-center font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-colors"
+                    >
+                      Entrar / Criar conta
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onOpenManagerAuth();
+                      }}
+                      className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
+                    >
+                      Área do responsável
+                    </button>
+                  </>
+                )}
               </div>
             </nav>
           </div>
