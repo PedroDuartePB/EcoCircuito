@@ -30,7 +30,7 @@ from app.modules.auth.infrastructure.repositories import (
     SqlAlchemySessionRepository,
     SqlAlchemyUserRepository,
 )
-from app.shared.domain.auth import AuthenticatedUser, UserRole
+from app.shared.domain.auth import AuthenticatedUser, UserRole, UserSummary
 
 logger = logging.getLogger("ecocircuito.auth")
 
@@ -233,6 +233,35 @@ class AuthService:
             raise AccountDisabledError("Sessão inválida para conta inativa.")
 
         return user.to_authenticated_user()
+
+    def get_user_summary(self, *, user_id: UUID) -> UserSummary | None:
+        with self._session_factory() as db:
+            users = SqlAlchemyUserRepository(db)
+            user = users.get_by_id(user_id)
+        if user is None or user.deleted_at is not None:
+            return None
+        return UserSummary(
+            id=user.id,
+            email=user.email,
+            display_name=user.display_name,
+            role=user.role,
+            active=user.active,
+        )
+
+    def list_active_users_by_role(self, *, role: UserRole) -> list[UserSummary]:
+        with self._session_factory() as db:
+            users = SqlAlchemyUserRepository(db)
+            rows = users.list_active_by_role(role)
+        return [
+            UserSummary(
+                id=row.id,
+                email=row.email,
+                display_name=row.display_name,
+                role=row.role,
+                active=row.active,
+            )
+            for row in rows
+        ]
 
     def delete_citizen_account(
         self,

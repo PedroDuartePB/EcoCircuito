@@ -5,25 +5,22 @@ import { AccessibleModal } from "../../../shared/accessibility/AccessibleModal";
 import { type AuthenticatedUser } from "../../../shared/types/domain";
 import { loginUser, registerCitizen } from "../services/authService";
 
-export type AuthAudience = "citizen" | "manager";
-type CitizenAction = "login" | "register";
+type AuthMode = "login" | "register";
 
 interface AuthModalProps {
   isOpen: boolean;
-  audience: AuthAudience;
-  onAudienceChange: (audience: AuthAudience) => void;
+  initialMode?: AuthMode;
   onClose: () => void;
   onAuthSuccess: (user: AuthenticatedUser) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
-  audience,
-  onAudienceChange,
+  initialMode = "login",
   onClose,
   onAuthSuccess,
 }) => {
-  const [citizenAction, setCitizenAction] = useState<CitizenAction>("login");
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,34 +30,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   React.useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setMode(initialMode);
+    } else {
       setErrorMessage(null);
       setPassword("");
       setConsentPrivacy(false);
       setIsSubmitting(false);
     }
-  }, [isOpen]);
+  }, [isOpen, initialMode]);
 
-  const handleAudienceSwitch = (next: AuthAudience) => {
+  const handleModeSwitch = (next: AuthMode) => {
     setErrorMessage(null);
     setPassword("");
     setConsentPrivacy(false);
-    onAudienceChange(next);
+    setMode(next);
   };
 
-  const handleCitizenActionSwitch = (next: CitizenAction) => {
-    setErrorMessage(null);
-    setConsentPrivacy(false);
-    setCitizenAction(next);
-  };
-
-  const isCitizenRegister = audience === "citizen" && citizenAction === "register";
+  const isRegister = mode === "register";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (isCitizenRegister && !consentPrivacy) {
+    if (isRegister && !consentPrivacy) {
       setErrorMessage(
         "Aceite explicitamente o aviso de privacidade para criar sua conta opcional."
       );
@@ -69,7 +62,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const authenticated = isCitizenRegister
+      const authenticated = isRegister
         ? await registerCitizen({
             email,
             password,
@@ -109,30 +102,36 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <X className="w-5 h-5" />
       </button>
 
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface-subtle border border-edge-subtle mb-5 mr-8">
+      <div
+        role="tablist"
+        aria-label="Modo de acesso"
+        className="flex gap-2 p-1 rounded-xl bg-surface-subtle border border-edge-subtle mb-5 mr-8"
+      >
         <button
           type="button"
-          onClick={() => handleAudienceSwitch("citizen")}
-          aria-pressed={audience === "citizen"}
-          className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
-            audience === "citizen"
+          role="tab"
+          aria-selected={mode === "login"}
+          onClick={() => handleModeSwitch("login")}
+          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
+            mode === "login"
               ? "bg-action-primary text-action-primaryFg shadow-sm"
               : "text-ink-base hover:bg-surface-muted"
           }`}
         >
-          Cidadão (opcional)
+          Entrar
         </button>
         <button
           type="button"
-          onClick={() => handleAudienceSwitch("manager")}
-          aria-pressed={audience === "manager"}
-          className={`py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
-            audience === "manager"
+          role="tab"
+          aria-selected={mode === "register"}
+          onClick={() => handleModeSwitch("register")}
+          className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-colors ${
+            mode === "register"
               ? "bg-action-primary text-action-primaryFg shadow-sm"
               : "text-ink-base hover:bg-surface-muted"
           }`}
         >
-          Área do responsável
+          Criar conta
         </button>
       </div>
 
@@ -140,53 +139,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center gap-2 mb-1.5">
           <span className="w-2 h-2 rounded-full bg-action-primary" />
           <span className="text-xs font-bold uppercase tracking-wider text-ink-accent">
-            {audience === "manager" ? "Acesso Institucional Restrito" : "Conta Opcional de Cidadão"}
+            {isRegister ? "Cadastro Opcional de Cidadão" : "Acesso Unificado EcoCircuito"}
           </span>
         </div>
 
         <h2 id="auth-modal-title" className="text-2xl font-extrabold text-ink-heading">
-          {audience === "manager"
-            ? "Área do Responsável"
-            : isCitizenRegister
-              ? "Criar Conta Opcional"
-              : "Entrar como Cidadão"}
+          {isRegister ? "Criar Conta de Cidadão" : "Entrar no EcoCircuito"}
         </h2>
 
         <p className="text-xs text-ink-muted mt-1 leading-relaxed">
-          {audience === "manager"
-            ? "Exclusivo para responsáveis por pontos de coleta e administradores autorizados. Cidadãos não precisam de conta para buscar pontos ou registrar descartes."
-            : "Você não precisa de conta para buscar pontos ou registrar descartes anonimamente. Crie uma conta apenas se desejar preparar seu histórico pessoal."}
+          {isRegister
+            ? "O cadastro público cria apenas contas opcionais de cidadão (CITIZEN). Cidadãos não precisam de conta para buscar pontos ou registrar descartes."
+            : "Entre com seu e-mail e senha. Cidadãos, responsáveis por pontos e administradores são redirecionados automaticamente após verificação no servidor."}
         </p>
       </div>
-
-      {audience === "citizen" && (
-        <div className="flex gap-4 border-b border-edge-subtle mb-4 text-xs font-bold">
-          <button
-            type="button"
-            onClick={() => handleCitizenActionSwitch("login")}
-            aria-pressed={citizenAction === "login"}
-            className={`pb-2 border-b-2 transition-colors ${
-              citizenAction === "login"
-                ? "border-edge-brand text-ink-heading"
-                : "border-transparent text-ink-muted hover:text-ink-base"
-            }`}
-          >
-            Já tenho conta
-          </button>
-          <button
-            type="button"
-            onClick={() => handleCitizenActionSwitch("register")}
-            aria-pressed={citizenAction === "register"}
-            className={`pb-2 border-b-2 transition-colors ${
-              citizenAction === "register"
-                ? "border-edge-brand text-ink-heading"
-                : "border-transparent text-ink-muted hover:text-ink-base"
-            }`}
-          >
-            Criar conta opcional
-          </button>
-        </div>
-      )}
 
       {errorMessage && (
         <div
@@ -199,7 +165,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       )}
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        {isCitizenRegister && (
+        {isRegister && (
           <div>
             <label
               htmlFor="auth-display-name"
@@ -228,19 +194,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             htmlFor="auth-email"
             className="block text-xs font-bold text-ink-base uppercase tracking-wider mb-1"
           >
-            {audience === "manager" ? "E-mail institucional" : "E-mail"}
+            E-mail
           </label>
           <div className="relative">
             <input
               id="auth-email"
               type="email"
               required
-              autoComplete="username"
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={
-                audience === "manager" ? "responsavel@cooperativa.org" : "voce@exemplo.com"
-              }
+              placeholder="nome@exemplo.com"
               className="w-full px-4 py-3 bg-surface-subtle border border-edge-subtle rounded-xl text-sm font-semibold text-ink-base placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-edge-brand"
             />
             <Mail className="w-4 h-4 text-ink-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -259,62 +223,53 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               id="auth-password"
               type="password"
               required
-              autoComplete={isCitizenRegister ? "new-password" : "current-password"}
+              minLength={isRegister ? 10 : 1}
+              autoComplete={isRegister ? "new-password" : "current-password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••"
+              placeholder={isRegister ? "Mínimo 10 caracteres (Aa1!)" : "••••••••"}
               className="w-full px-4 py-3 bg-surface-subtle border border-edge-subtle rounded-xl text-sm font-semibold text-ink-base placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-edge-brand"
             />
             <Key className="w-4 h-4 text-ink-muted absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
-          {isCitizenRegister && (
-            <p className="mt-1 text-[11px] text-ink-muted">
-              Mínimo de 10 caracteres, combinando maiúsculas, minúsculas, números ou símbolos.
-            </p>
-          )}
         </div>
 
-        {isCitizenRegister && (
-          <label className="flex items-start gap-2.5 p-3 rounded-xl bg-surface-subtle border border-edge-subtle text-xs text-ink-base cursor-pointer">
+        {isRegister && (
+          <label className="flex items-start gap-2.5 cursor-pointer p-3 rounded-xl bg-surface-subtle border border-edge-subtle">
             <input
-              id="auth-consent-privacy"
               type="checkbox"
               checked={consentPrivacy}
               onChange={(e) => setConsentPrivacy(e.target.checked)}
-              className="mt-0.5 rounded border-edge-strong"
+              className="mt-0.5 rounded border-edge-strong text-ink-accent focus:ring-edge-brand"
             />
-            <span className="leading-relaxed">
-              Li e concordo com o tratamento mínimo do meu e-mail apenas para autenticação da minha
-              conta opcional de cidadão (sem exigência de CPF, telefone ou endereço).
+            <span className="text-xs text-ink-muted leading-relaxed">
+              Concordo com o tratamento mínimo de dados pessoais (LGPD) exclusivamente para esta
+              conta opcional, podendo excluí-la a qualquer momento.
             </span>
           </label>
         )}
 
+        <div className="p-3 rounded-xl bg-surface-subtle border border-edge-subtle flex items-start gap-2 text-[11px] text-ink-muted">
+          <ShieldCheck className="w-4 h-4 text-ink-accent shrink-0 mt-0.5" />
+          <span>
+            {isRegister
+              ? "Contas públicas são sempre criadas com perfil de cidadão (CITIZEN). Responsáveis e administradores são provisionados exclusivamente pela equipe."
+              : "Sessão protegida por cookies HttpOnly e proteção CSRF no servidor. O painel exibido depende exclusivamente do seu perfil verificado."}
+          </span>
+        </div>
+
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 px-4 bg-action-primary hover:bg-action-primaryHover text-action-primaryFg font-bold text-sm rounded-xl shadow-md transition-colors disabled:opacity-60"
+          className="w-full py-3.5 bg-action-primary hover:bg-action-primaryHover disabled:opacity-60 text-action-primaryFg font-bold rounded-xl shadow-md transition-all"
         >
           {isSubmitting
-            ? "Autenticando..."
-            : isCitizenRegister
+            ? "Processando..."
+            : isRegister
               ? "Criar conta opcional"
               : "Entrar"}
         </button>
       </form>
-
-      {audience === "manager" && (
-        <div className="mt-5 p-3 rounded-xl bg-surface-subtle border border-edge-subtle text-[11px] text-ink-muted leading-relaxed">
-          <strong>Cadastro de novos pontos e gestores:</strong> contas de responsáveis são
-          provisionadas exclusivamente por mecanismo administrativo autorizado. Não há autocadastro
-          público de gestores.
-        </div>
-      )}
-
-      <div className="mt-4 pt-4 border-t border-edge-subtle flex items-center justify-center gap-1.5 text-[11px] text-ink-muted">
-        <ShieldCheck className="w-3.5 h-3.5 text-ink-accent shrink-0" />
-        <span>Sessão real em cookie HttpOnly com proteção CSRF e RBAC no servidor.</span>
-      </div>
     </AccessibleModal>
   );
 };

@@ -20,6 +20,25 @@ from app.modules.auth.domain.errors import (
     TokenReuseDetectedError,
     WeakPasswordError,
 )
+from app.modules.capacity.domain.errors import (
+    CapacityConflictError,
+    CapacityDomainError,
+    CapacityLimitExceededError,
+    CapacityOwnershipError,
+    CollectionPointNotFoundError,
+    DuplicateManagerAssignmentError,
+    DuplicatePointRequestError,
+    IncompatibleUnitError,
+    InvalidCapacityError,
+    InvalidCoordinatesError,
+    InvalidOvercapacityReasonError,
+    InvalidPointRequestError,
+    ManagerAssignmentError,
+    MaterialNotFoundError,
+    MaxCapacityChangeRestrictedError,
+    PointRequestAlreadyDecidedError,
+    PointRequestNotFoundError,
+)
 
 logger = logging.getLogger("ecocircuito.errors")
 
@@ -40,6 +59,31 @@ _AUTH_ERROR_STATUS_MAP: dict[type[AuthDomainError], int] = {
 def resolve_auth_error_status(exc: AuthDomainError) -> int:
     """Resolve código HTTP padronizado para erros de domínio de autenticação."""
     return _AUTH_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
+
+
+_CAPACITY_ERROR_STATUS_MAP: dict[type[CapacityDomainError], int] = {
+    InvalidCapacityError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    IncompatibleUnitError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    InvalidCoordinatesError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ManagerAssignmentError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    InvalidPointRequestError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    CapacityLimitExceededError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    InvalidOvercapacityReasonError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    CollectionPointNotFoundError: status.HTTP_404_NOT_FOUND,
+    MaterialNotFoundError: status.HTTP_404_NOT_FOUND,
+    PointRequestNotFoundError: status.HTTP_404_NOT_FOUND,
+    CapacityOwnershipError: status.HTTP_403_FORBIDDEN,
+    MaxCapacityChangeRestrictedError: status.HTTP_403_FORBIDDEN,
+    CapacityConflictError: status.HTTP_409_CONFLICT,
+    DuplicateManagerAssignmentError: status.HTTP_409_CONFLICT,
+    DuplicatePointRequestError: status.HTTP_409_CONFLICT,
+    PointRequestAlreadyDecidedError: status.HTTP_409_CONFLICT,
+}
+
+
+def resolve_capacity_error_status(exc: CapacityDomainError) -> int:
+    """Resolve código HTTP padronizado para erros de domínio de capacidade."""
+    return _CAPACITY_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
 
 
 class ServiceUnavailableError(Exception):
@@ -96,6 +140,15 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return JSONResponse(
             status_code=resolve_auth_error_status(exc),
+            content=build_error_payload(code=exc.code, message=exc.message),
+        )
+
+    @app.exception_handler(CapacityDomainError)
+    async def handle_capacity_domain_error(
+        _request: Request, exc: CapacityDomainError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=resolve_capacity_error_status(exc),
             content=build_error_payload(code=exc.code, message=exc.message),
         )
 

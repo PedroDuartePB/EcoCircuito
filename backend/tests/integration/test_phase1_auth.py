@@ -55,23 +55,41 @@ def migrated_test_db_url() -> str:
     return db_url
 
 
-@pytest.fixture
-def clean_auth_db(migrated_test_db_url: str) -> Iterator[str]:
-    engine = create_db_engine(migrated_test_db_url)
+TEST_EMAIL_PATTERN = "%@it-auth.ecocircuito.local"
+
+
+def _cleanup_test_auth_rows(db_url: str) -> None:
+    engine = create_db_engine(db_url)
     try:
         with engine.begin() as conn:
             current_db = conn.execute(text("SELECT current_database()")).scalar_one()
             assert current_db == "ecocircuito_test"
-            conn.execute(text("DELETE FROM auth.auth_sessions"))
-            conn.execute(text("DELETE FROM auth.users"))
-        yield migrated_test_db_url
-        with engine.begin() as conn:
-            current_db = conn.execute(text("SELECT current_database()")).scalar_one()
-            assert current_db == "ecocircuito_test"
-            conn.execute(text("DELETE FROM auth.auth_sessions"))
-            conn.execute(text("DELETE FROM auth.users"))
+            conn.execute(
+                text(
+                    """
+                    DELETE FROM auth.auth_sessions
+                    WHERE user_id IN (
+                        SELECT id FROM auth.users WHERE lower(email) LIKE :pattern
+                    )
+                    """
+                ),
+                {"pattern": TEST_EMAIL_PATTERN},
+            )
+            conn.execute(
+                text("DELETE FROM auth.users WHERE lower(email) LIKE :pattern"),
+                {"pattern": TEST_EMAIL_PATTERN},
+            )
     finally:
         engine.dispose()
+
+
+@pytest.fixture
+def clean_auth_db(migrated_test_db_url: str) -> Iterator[str]:
+    _cleanup_test_auth_rows(migrated_test_db_url)
+    try:
+        yield migrated_test_db_url
+    finally:
+        _cleanup_test_auth_rows(migrated_test_db_url)
 
 
 def _build_test_settings(db_url: str, **overrides: object) -> Settings:
@@ -146,7 +164,7 @@ def test_citizen_registration_login_me_and_logout_flow(
         "/api/v1/auth/register",
         headers=_auth_headers(csrf),
         json={
-            "email": "  Maria.Cidada@Example.COM ",
+            "email": "  Maria.Cidada@it-auth.ecocircuito.local ",
             "password": "EcoCircuito!2026",
             "display_name": "Maria",
             "consent_privacy": True,
@@ -154,7 +172,7 @@ def test_citizen_registration_login_me_and_logout_flow(
     )
     assert reg_resp.status_code == 201
     body = reg_resp.json()
-    assert body["email"] == "maria.cidada@example.com"
+    assert body["email"] == "maria.cidada@it-auth.ecocircuito.local"
     assert body["role"] == "CITIZEN"
     assert body["email_verified"] is False
     assert "password" not in body
@@ -181,7 +199,7 @@ def test_citizen_registration_login_me_and_logout_flow(
     login_resp = api_client.post(
         "/api/v1/auth/login",
         headers=_auth_headers(csrf),
-        json={"email": "MARIA.CIDADA@example.com", "password": "EcoCircuito!2026"},
+        json={"email": "MARIA.CIDADA@it-auth.ecocircuito.local", "password": "EcoCircuito!2026"},
     )
     assert login_resp.status_code == 200
     assert login_resp.json()["role"] == "CITIZEN"
@@ -192,7 +210,7 @@ def test_citizen_registration_login_me_and_logout_flow(
         with engine.connect() as conn:
             stored_hash = conn.execute(
                 text("SELECT password_hash FROM auth.users WHERE email = :email"),
-                {"email": "maria.cidada@example.com"},
+                {"email": "maria.cidada@it-auth.ecocircuito.local"},
             ).scalar_one()
             assert stored_hash.startswith("$argon2id$")
             assert "EcoCircuito!2026" not in stored_hash
@@ -261,7 +279,7 @@ def test_registration_rejects_privilege_escalation_duplicates_and_invalid_inputs
             "/api/v1/auth/register",
             headers=_auth_headers(csrf),
             json={
-                "email": "weak@example.com",
+                "email": "weak@it-auth.ecocircuito.local",
                 "password": "123",
                 "consent_privacy": True,
             },
@@ -274,7 +292,7 @@ def test_registration_rejects_privilege_escalation_duplicates_and_invalid_inputs
         "/api/v1/auth/register",
         headers=_auth_headers(csrf),
         json={
-            "email": "dup@example.com",
+            "email": "dup@it-auth.ecocircuito.local",
             "password": "EcoCircuito!2026",
             "consent_privacy": True,
         },
@@ -284,7 +302,7 @@ def test_registration_rejects_privilege_escalation_duplicates_and_invalid_inputs
         "/api/v1/auth/register",
         headers=_auth_headers(csrf),
         json={
-            "email": "DUP@example.com",
+            "email": "DUP@it-auth.ecocircuito.local",
             "password": "EcoCircuito!2026",
             "consent_privacy": True,
         },
@@ -295,7 +313,7 @@ def test_registration_rejects_privilege_escalation_duplicates_and_invalid_inputs
 def test_csrf_and_origin_validation_enforced(api_client: TestClient) -> None:
     csrf = _fetch_csrf(api_client)
     payload = {
-        "email": "csrf@example.com",
+        "email": "csrf@it-auth.ecocircuito.local",
         "password": "EcoCircuito!2026",
         "consent_privacy": True,
     }
@@ -341,7 +359,7 @@ def test_refresh_rotation_reuse_detection_and_concurrency(
             "/api/v1/auth/register",
             headers=_auth_headers(csrf),
             json={
-                "email": "refresh@example.com",
+                "email": "refresh@it-auth.ecocircuito.local",
                 "password": "EcoCircuito!2026",
                 "consent_privacy": True,
             },
@@ -375,7 +393,7 @@ def test_refresh_rotation_reuse_detection_and_concurrency(
             client.post(
                 "/api/v1/auth/login",
                 headers=_auth_headers(csrf2),
-                json={"email": "refresh@example.com", "password": "EcoCircuito!2026"},
+                json={"email": "refresh@it-auth.ecocircuito.local", "password": "EcoCircuito!2026"},
             ).status_code
             == 200
         )
@@ -409,7 +427,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
     exit_admin = auth_cli.main(
         [
             "--email",
-            "admin@ecocircuito.org",
+            "admin@it-auth.ecocircuito.local",
             "--role",
             "ADMIN",
             "--display-name",
@@ -424,7 +442,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
     exit_dup = auth_cli.main(
         [
             "--email",
-            "admin@ecocircuito.org",
+            "admin@it-auth.ecocircuito.local",
             "--role",
             "ADMIN",
             "--password-stdin",
@@ -437,7 +455,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
     exit_reset = auth_cli.main(
         [
             "--email",
-            "admin@ecocircuito.org",
+            "admin@it-auth.ecocircuito.local",
             "--role",
             "ADMIN",
             "--password-stdin",
@@ -450,7 +468,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
     exit_mgr = auth_cli.main(
         [
             "--email",
-            "gestor@cooperativa.org",
+            "gestor@it-auth.ecocircuito.local",
             "--role",
             "POINT_MANAGER",
             "--display-name",
@@ -468,7 +486,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
                 "/api/v1/auth/register",
                 headers=_auth_headers(csrf),
                 json={
-                    "email": "cid@example.com",
+                    "email": "cid@it-auth.ecocircuito.local",
                     "password": "EcoCircuito!2026",
                     "consent_privacy": True,
                 },
@@ -489,7 +507,10 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
         login = mgr_client.post(
             "/api/v1/auth/login",
             headers=_auth_headers(csrf),
-            json={"email": "gestor@cooperativa.org", "password": "CooperativaSegura!2026"},
+            json={
+                "email": "gestor@it-auth.ecocircuito.local",
+                "password": "CooperativaSegura!2026",
+            },
         )
         assert login.status_code == 200
         assert login.json()["role"] == UserRole.POINT_MANAGER.value
@@ -512,7 +533,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
             with engine.begin() as conn:
                 conn.execute(
                     text("UPDATE auth.users SET active = false WHERE email = :e"),
-                    {"e": "gestor@cooperativa.org"},
+                    {"e": "gestor@it-auth.ecocircuito.local"},
                 )
         finally:
             engine.dispose()
@@ -525,7 +546,7 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
         login = admin_client.post(
             "/api/v1/auth/login",
             headers=_auth_headers(csrf),
-            json={"email": "admin@ecocircuito.org", "password": "RootControl!2026#Eco"},
+            json={"email": "admin@it-auth.ecocircuito.local", "password": "RootControl!2026#Eco"},
         )
         assert login.status_code == 200
         assert admin_client.get("/api/v1/_test-rbac/admin-only").status_code == 200
@@ -535,7 +556,10 @@ def test_rbac_cli_bootstrap_disabled_account_and_tampered_cookie(
             blocked_login = blocked_mgr.post(
                 "/api/v1/auth/login",
                 headers=_auth_headers(blocked_csrf),
-                json={"email": "gestor@cooperativa.org", "password": "CooperativaSegura!2026"},
+                json={
+                    "email": "gestor@it-auth.ecocircuito.local",
+                    "password": "CooperativaSegura!2026",
+                },
             )
             assert blocked_login.status_code == 403
 
@@ -549,7 +573,7 @@ def test_citizen_account_deletion_lgpd_and_manager_restriction(
             "/api/v1/auth/register",
             headers=_auth_headers(csrf),
             json={
-                "email": "delete.me@example.com",
+                "email": "delete.me@it-auth.ecocircuito.local",
                 "password": "EcoCircuito!2026",
                 "display_name": "Apagar",
                 "consent_privacy": True,

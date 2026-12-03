@@ -20,6 +20,8 @@ from app.modules.auth.infrastructure.security import (
     JwtAndRefreshTokenService,
 )
 from app.modules.auth.presentation.router import router as auth_router
+from app.modules.capacity.application.use_cases import CapacityService
+from app.modules.capacity.presentation.router import router as capacity_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -39,6 +41,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         password_hasher=password_hasher,
         token_service=token_service,
     )
+    capacity_service = CapacityService(
+        session_factory=session_factory,
+        user_directory=auth_service,
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -46,6 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.db_engine = db_engine
         app.state.session_factory = session_factory
         app.state.auth_service = auth_service
+        app.state.capacity_service = capacity_service
         app.state.csrf_manager = csrf_manager
         app.state.rate_limiter = rate_limiter
         try:
@@ -68,6 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_engine = db_engine
     app.state.session_factory = session_factory
     app.state.auth_service = auth_service
+    app.state.capacity_service = capacity_service
     app.state.csrf_manager = csrf_manager
     app.state.rate_limiter = rate_limiter
 
@@ -84,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(auth_router)
+    app.include_router(capacity_router)
 
     return app
 

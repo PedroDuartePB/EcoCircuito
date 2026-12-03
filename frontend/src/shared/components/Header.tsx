@@ -1,21 +1,20 @@
 import React, { useEffect, useState } from "react";
-import { LogOut, Menu, UserCircle2, X } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Shield, UserCircle2, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ContrastToggle } from "../accessibility/ContrastToggle";
 import { type AuthenticatedUser } from "../types/domain";
 import { Logo } from "./Logo";
 
 interface HeaderProps {
   currentUser: AuthenticatedUser | null;
-  onOpenCitizenAuth: () => void;
-  onOpenManagerAuth: () => void;
+  onOpenAuth: () => void;
   onOpenAccount: () => void;
   onLogout: () => Promise<void>;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   currentUser,
-  onOpenCitizenAuth,
-  onOpenManagerAuth,
+  onOpenAuth,
   onOpenAccount,
   onLogout,
 }) => {
@@ -89,9 +88,28 @@ export const Header: React.FC<HeaderProps> = ({
 
             {currentUser ? (
               <>
+                {currentUser.role === "POINT_MANAGER" && (
+                  <Link
+                    to="/gestor"
+                    className="px-3.5 py-2 text-xs font-bold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                    <span>Ver local de gestão</span>
+                  </Link>
+                )}
+                {currentUser.role === "ADMIN" && (
+                  <Link
+                    to="/admin"
+                    className="px-3.5 py-2 text-xs font-bold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
+                  >
+                    <Shield className="w-3.5 h-3.5 shrink-0" />
+                    <span>Painel administrativo</span>
+                  </Link>
+                )}
                 <button
                   onClick={onOpenAccount}
                   type="button"
+                  title="Minha conta"
                   className="px-3.5 py-2 text-xs font-bold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-all inline-flex items-center gap-2"
                 >
                   <UserCircle2 className="w-4 h-4 text-ink-accent shrink-0" />
@@ -101,29 +119,20 @@ export const Header: React.FC<HeaderProps> = ({
                   onClick={() => void onLogout()}
                   type="button"
                   aria-label="Sair da conta"
-                  className="px-3.5 py-2 text-xs font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all inline-flex items-center gap-1.5"
+                  className="px-3.5 py-2 text-xs font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-subtle rounded-xl transition-all inline-flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sair</span>
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  onClick={onOpenCitizenAuth}
-                  type="button"
-                  className="px-3.5 py-2.5 text-sm font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-all"
-                >
-                  Entrar / Criar conta
-                </button>
-                <button
-                  onClick={onOpenManagerAuth}
-                  type="button"
-                  className="px-4 py-2.5 text-sm font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all"
-                >
-                  Área do responsável
-                </button>
-              </>
+              <button
+                onClick={onOpenAuth}
+                type="button"
+                className="px-4 py-2.5 text-sm font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl shadow-sm transition-all"
+              >
+                Entrar / Criar conta
+              </button>
             )}
           </div>
 
@@ -184,6 +193,26 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="pt-3 border-t border-edge-subtle flex flex-col gap-2.5">
                 {currentUser ? (
                   <>
+                    {currentUser.role === "POINT_MANAGER" && (
+                      <Link
+                        to="/gestor"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm inline-flex items-center justify-center gap-2"
+                      >
+                        <LayoutDashboard className="w-4 h-4 shrink-0" />
+                        <span>Ver local de gestão</span>
+                      </Link>
+                    )}
+                    {currentUser.role === "ADMIN" && (
+                      <Link
+                        to="/admin"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm inline-flex items-center justify-center gap-2"
+                      >
+                        <Shield className="w-4 h-4 shrink-0" />
+                        <span>Painel administrativo</span>
+                      </Link>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -200,34 +229,22 @@ export const Header: React.FC<HeaderProps> = ({
                         setMobileMenuOpen(false);
                         void onLogout();
                       }}
-                      className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
+                      className="w-full py-2.5 text-center font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-subtle rounded-xl transition-colors"
                     >
                       Sair da conta
                     </button>
                   </>
                 ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onOpenCitizenAuth();
-                      }}
-                      className="w-full py-2.5 text-center font-semibold text-ink-base bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-colors"
-                    >
-                      Entrar / Criar conta
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMobileMenuOpen(false);
-                        onOpenManagerAuth();
-                      }}
-                      className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
-                    >
-                      Área do responsável
-                    </button>
-                  </>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onOpenAuth();
+                    }}
+                    className="w-full py-2.5 text-center font-semibold text-action-primaryFg bg-action-primary hover:bg-action-primaryHover rounded-xl transition-colors shadow-sm"
+                  >
+                    Entrar / Criar conta
+                  </button>
                 )}
               </div>
             </nav>

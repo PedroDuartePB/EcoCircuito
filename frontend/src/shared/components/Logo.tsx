@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 
 interface LogoProps {
   className?: string;
@@ -9,8 +10,8 @@ export const Logo: React.FC<LogoProps> = ({ className = "", variant = "dark" }) 
   const isLight = variant === "light";
 
   return (
-    <a
-      href="#inicio"
+    <Link
+      to="/"
       className={`inline-flex items-center gap-2.5 font-bold tracking-tight text-xl transition-opacity hover:opacity-90 ${className}`}
       aria-label="EcoCircuito - Início"
     >
@@ -47,6 +48,6 @@ export const Logo: React.FC<LogoProps> = ({ className = "", variant = "dark" }) 
       <span className={`text-2xl font-extrabold ${isLight ? "text-ink-onBrand" : "text-ink-heading"}`}>
         Eco<span className={isLight ? "text-ink-onBrandMuted" : "text-ink-accent"}>Circuito</span>
       </span>
-    </a>
+    </Link>
   );
 };

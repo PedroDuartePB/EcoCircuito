@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AlertCircle, LogOut, ShieldCheck, Trash2, UserCheck, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ApiError } from "../../../api/client";
 import { AccessibleModal } from "../../../shared/accessibility/AccessibleModal";
 import { type AuthenticatedUser, type UserRole } from "../../../shared/types/domain";
@@ -156,8 +157,15 @@ export const AccountModal: React.FC<AccountModalProps> = ({
           </span>
         ) : (
           <span>
-            Sessão institucional verificada no servidor. Os controles de capacidade e gestão de
-            pontos serão conectados na Fase 2.
+            Sessão institucional verificada no servidor. Acesse{" "}
+            <Link
+              to={user.role === "ADMIN" ? "/admin" : "/gestor"}
+              onClick={onClose}
+              className="font-bold underline text-ink-accent"
+            >
+              {user.role === "ADMIN" ? "o painel administrativo" : "a área privada de gestão"}
+            </Link>{" "}
+            para utilizar os controles reais de gestão de pontos e capacidade.
           </span>
         )}
       </div>

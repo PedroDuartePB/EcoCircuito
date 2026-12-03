@@ -55,14 +55,12 @@ describe("Fase 1 — Autenticação real, Sessão, Erros e Privacidade no Fronte
     render(
       <AuthModal
         isOpen={true}
-        audience="citizen"
-        onAudienceChange={vi.fn()}
         onClose={onClose}
         onAuthSuccess={onAuthSuccess}
       />
     );
 
-    await user.click(screen.getByRole("button", { name: /Criar conta opcional/i }));
+    await user.click(screen.getByRole("tab", { name: /^Criar conta$/i }));
     const consentBox = screen.getByRole("checkbox");
     expect(consentBox).not.toBeChecked();
 
@@ -134,8 +132,6 @@ describe("Fase 1 — Autenticação real, Sessão, Erros e Privacidade no Fronte
     render(
       <AuthModal
         isOpen={true}
-        audience="citizen"
-        onAudienceChange={vi.fn()}
         onClose={vi.fn()}
         onAuthSuccess={onAuthSuccess}
       />
@@ -158,14 +154,12 @@ describe("Fase 1 — Autenticação real, Sessão, Erros e Privacidade no Fronte
     render(
       <AuthModal
         isOpen={true}
-        audience="manager"
-        onAudienceChange={vi.fn()}
         onClose={vi.fn()}
         onAuthSuccess={vi.fn()}
       />
     );
 
-    await user.type(screen.getByLabelText(/E-mail institucional/i), "gestor@cooperativa.org");
+    await user.type(screen.getByLabelText(/^E-mail$/i), "gestor@cooperativa.org");
     await user.type(screen.getByLabelText(/^Senha$/i), "CooperativaSegura!2026");
     await user.click(screen.getByRole("button", { name: /^Entrar$/i }));
 
@@ -244,17 +238,18 @@ describe("Fase 1 — Autenticação real, Sessão, Erros e Privacidade no Fronte
     const user = userEvent.setup();
     render(<App />);
 
-    // Página pública disponível sem login e com botões separados no Header
+    // Página pública disponível sem login com botão único no Header
     expect(screen.getByRole("main")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Entrar \/ Criar conta/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Área do responsável$/i })).toBeInTheDocument();
+    const loginTriggers = screen.getAllByRole("button", { name: /Entrar \/ Criar conta/i });
+    expect(loginTriggers.length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByRole("button", { name: /^Área do responsável$/i })).not.toBeInTheDocument();
 
     // Ativa alto contraste e verifica atributo preservado durante login
     await user.click(screen.getAllByRole("button", { name: /ativar alto contraste/i })[0]);
     expect(document.documentElement).toHaveAttribute("data-contrast", "high");
 
-    // Abre modal de cidadão, realiza login e confere Header autenticado
-    await user.click(screen.getByRole("button", { name: /Entrar \/ Criar conta/i }));
+    // Abre modal unificado, realiza login e confere Header autenticado
+    await user.click(loginTriggers[0]);
     await user.type(screen.getByLabelText(/^E-mail$/i), "ana.cidada@example.com");
     await user.type(screen.getByLabelText(/^Senha$/i), "EcoCircuito!2026");
     await user.click(screen.getByRole("button", { name: /^Entrar$/i }));
@@ -267,7 +262,9 @@ describe("Fase 1 — Autenticação real, Sessão, Erros e Privacidade no Fronte
     // Logout limpa estado no App
     await user.click(screen.getByRole("button", { name: /Sair da conta/i }));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /Entrar \/ Criar conta/i })).toBeInTheDocument();
+      expect(
+        screen.getAllByRole("button", { name: /Entrar \/ Criar conta/i }).length
+      ).toBeGreaterThanOrEqual(1);
     });
   });
 

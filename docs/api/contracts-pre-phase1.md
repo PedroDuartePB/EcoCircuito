@@ -21,8 +21,12 @@
 | `POST /api/v1/auth/refresh` | **Implementada e Testada (Fase 1)** | Fase 1 |
 | `GET /api/v1/auth/me` | **Implementada e Testada (Fase 1)** | Fase 1 |
 | `DELETE /api/v1/auth/me` | **Implementada e Testada (Fase 1 — LGPD `CITIZEN`)** | Fase 1 |
-| `GET /api/v1/points/search`, `GET /api/v1/points/{id}`, `GET /api/v1/materials` | **Proposta** | Fase 3 |
-| `PATCH /api/v1/points/{id}/capacity`, gestão de pontos | **Proposta** | Fase 2 |
+| `GET /api/v1/points/search`, `GET /api/v1/points/{id}` | **Proposta (busca geoespacial completa)** | Fase 3 |
+| `GET /api/v1/materials`, `GET /api/v1/points/availability`, `GET /api/v1/points/{id}/availability` | **Implementada e Testada (Fase 2)** | Fase 2 |
+| `GET /api/v1/manager/points`, `GET /api/v1/manager/points/directory`, `GET /api/v1/manager/points/{id}/capacity`, `PATCH /api/v1/points/{id}/capacity` | **Implementada e Testada (Fase 2)** | Fase 2 |
+| `GET /api/v1/manager/requests`, `POST /api/v1/manager/requests/new-point`, `POST /api/v1/manager/requests/link-existing` | **Implementada e Testada (Fase 2b)** | Fase 2 |
+| `GET/POST /api/v1/admin/points`, `PATCH /api/v1/admin/points/{id}/verification`, `GET /api/v1/admin/managers`, `POST/DELETE /api/v1/admin/points/{id}/managers` | **Implementada e Testada (Fase 2)** | Fase 2 |
+| `GET /api/v1/admin/requests`, `POST /api/v1/admin/requests/{id}/approve`, `POST /api/v1/admin/requests/{id}/reject` | **Implementada e Testada (Fase 2b)** | Fase 2 |
 | `POST /api/v1/disposals`, `POST /api/v1/disposals/lookup` | **Proposta** | Fase 4 |
 | `GET /api/v1/disposals/history`, `GET /api/v1/disposals/history/{id}`, `DELETE /api/v1/disposals/history/{id}` | **Proposta (nova decisão `RF04-REV`)** | Fase 4 |
 | `GET /api/v1/education/articles` | **Proposta** | Fase 5 |
@@ -147,8 +151,9 @@
 | Ler / desvincular próprio histórico (`GET/DELETE /disposals/history*`) | Negado (`401`) | Somente próprio (`user_id == sub`) | Negado (`403`) | Negado (`403`) |
 | Ler histórico pessoal de outro cidadão | Negado (`401`) | Negado (`404` anti-IDOR) | Negado (`403/404`) | Negado (`403` por padrão) |
 | Excluir própria conta cidadão (`DELETE /api/v1/auth/me`) | Negado (`401`) | Permitido | Fluxo admin específico | Fluxo admin específico |
-| Atualizar capacidade/status de ponto (`PATCH /points/{id}/capacity`) | Negado (`401`) | Negado (`403`) | Somente pontos em `point_managers` | Permitido (auditado) |
-| Criar/verificar pontos e aprovar/vincular `POINT_MANAGER` | Negado (`401`) | Negado (`403`) | Negado (`403`) | Permitido (auditado) |
+| Atualizar capacidade/status de ponto (`PATCH /points/{id}/capacity`) | Negado (`401`) | Negado (`403`) | Somente pontos em `point_managers` (sem alterar `max_capacity` já configurado) | Permitido (auditado, respeitando limite rígido) |
+| Criar/verificar pontos, ajustar `max_capacity` (`/admin/points/{id}/capacity-limit`) ou decidir solicitações (`/admin/requests*`) | Negado (`401`) | Negado (`403`) | Negado (`403`) | Permitido (auditado) |
+| Solicitar cadastro de novo ponto, vínculo ou alteração de `max_capacity` (`/manager/requests*`) | Negado (`401`) | Negado (`403`) | Somente próprias solicitações (`requester_user_id == sub`) | Negado (`403`) |
 | Visualizar números brutos internos de capacidade de um ponto | Negado | Negado | Somente próprios pontos | Permitido |
 
 ---
@@ -159,3 +164,27 @@
 | :--- | :--- | :--- | :--- |
 | **Confirmação de e-mail (`email_verified_at`)** | Alguém pode cadastrar e-mail de terceiro e bloquear aquele e-mail na tabela `auth.users`, além de não haver canal verificado para recuperação. | Exige provedor SMTP/transacional + tokens de verificação + tela de reenvio. | **No MVP acadêmico:** manter coluna `email_verified_at` no schema desde a Fase 1, mas permitir login inicial se não houver servidor SMTP configurado em ambiente local/acadêmico (ou habilitar flag `AUTH_REQUIRE_EMAIL_VERIFICATION=false` em dev/MVP e `true` quando SMTP estiver disponível). **Decisão pendente de aprovação da equipe.** |
 | **Recuperação de senha ("Esqueci minha senha")** | Usuários que esquecerem a senha perdem acesso ao histórico pessoal e precisam criar outra conta. | Exige envio seguro de e-mail com token temporário hashado de uso único (nunca link previsível). | **Post-MVP (ou Fase 1b se houver SMTP):** documentar endpoint `POST /api/v1/auth/password-reset/request` e `/confirm` sem implementar SMTP fake no MVP; em ambiente acadêmico controlado sem SMTP, administrador não deve "ler senhas" — no máximo acionar reset seguro ou desativação. |
+
+- `PATCH /api/v1/points/{point_id}/capacity` — **Exclusivo `POINT_MANAGER` vinculado ou `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "material_id", "unit", "max_capacity", "current_volume", "expected_version", "confirm_overcapacity": false, "overcapacity_reason": null }` (`extra="forbid"`).
+  - **Regra rígida:** qualquer tentativa de gravar `current_volume > max_capacity` fora de uma redução corretiva de sobrecarga histórica pré-existente é rejeitada com **`422 CAPACITY_LIMIT_EXCEEDED`** (`"A quantidade informada ultrapassa a capacidade máxima permitida para este material."`), inclusive quando campos legados `confirm_overcapacity` ou `overcapacity_reason` são informados.
+  - Em registros históricos pré-existentes com `previous_volume > previous_max_capacity`, aumentos (`new_volume > previous_volume`) e reenvios sem redução (`new_volume == previous_volume`) retornam `422 CAPACITY_LIMIT_EXCEEDED`; apenas **reduções corretivas** (`0 <= new_volume < previous_volume`) são aceitas até regularizar (`new_volume <= max_capacity`).
+  - Após a configuração inicial de `max_capacity` para o material, tentativas de alterar `max_capacity` via esta rota retornam **`403 MAX_CAPACITY_CHANGE_RESTRICTED`**.
+  - O catálogo público (`/points/availability` e `/points/{id}/availability`) continua retornando apenas estados categóricos (`AVAILABLE`, `NEAR_LIMIT`, `FULL`, `NOT_INFORMED`), sem expor números brutos ou trilhas de auditoria.
+
+---
+
+## 6. Contratos Implementados — Solicitações de Novos Pontos, Vínculos e Limite Máximo (`location.point_requests`)
+
+- `GET /api/v1/manager/points/directory?q=...` — **Exclusivo `POINT_MANAGER`**. Lista pontos não suspensos (`DRAFT`/`VERIFIED`) apenas com identificação segura (`id`, `name`, `address`, `neighborhood`, `city`, `state`, `opening_hours`, `publication_status`, `already_assigned`, `has_pending_request`), sem volumes nem gestores de terceiros.
+- `GET /api/v1/manager/requests` — **Exclusivo `POINT_MANAGER`**. Retorna somente solicitações com `requester_user_id == current_user.id` (`NEW_POINT`, `LINK_EXISTING`, `CAPACITY_LIMIT_CHANGE`), incluindo `review_note`, `target_material_id`, `target_material_name`, `proposed_max_capacity` e resumo do ponto alvo.
+- `POST /api/v1/manager/requests/new-point` — **Exclusivo `POINT_MANAGER`** + `Origin` + `X-CSRF-Token`. Recebe DTO estrito (`extra="forbid"`) com dados do ponto proposto (`name`, `address`, `neighborhood`, `city`, `state`, `latitude`/`longitude` pareadas, `opening_hours`, `receiving_cost`, `receiving_cost_details`, `request_notes`). Retorna `201 Created` (`PENDING`), `409 REQUEST_DUPLICATE_PENDING` ou `422 INVALID_COORDINATES`. Nunca cria nem publica ponto diretamente.
+- `POST /api/v1/manager/requests/link-existing` — **Exclusivo `POINT_MANAGER`** + `Origin` + `X-CSRF-Token`. Recebe `{ "point_id": "uuid", "request_notes": "..." }` (`extra="forbid"`). Retorna `201 Created` (`PENDING`), `404 POINT_NOT_FOUND`, `409 MANAGER_ALREADY_ASSIGNED` ou `409 REQUEST_DUPLICATE_PENDING`.
+- `POST /api/v1/manager/requests/capacity-limit` — **Exclusivo `POINT_MANAGER`** + `Origin` + `X-CSRF-Token`. Recebe `{ "point_id": "uuid", "material_id": "uuid", "proposed_max_capacity": 180, "request_notes": "..." }` (`extra="forbid"`, `request_notes` >= 10 caracteres). Retorna `201 Created` (`CAPACITY_LIMIT_CHANGE`, `PENDING`), `409 REQUEST_DUPLICATE_PENDING` ou `422 CAPACITY_LIMIT_EXCEEDED`.
+- `PATCH /api/v1/admin/points/{point_id}/capacity-limit` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "material_id": "uuid", "new_max_capacity": 200, "expected_version": 6, "reason": "..." }` (`reason` >= 10 caracteres, `extra="forbid"`). Atualiza `max_capacity` sob trava `FOR UPDATE`, grava `audit_note` em `location.capacity_audit` e emite `MaxCapacityUpdated` em `shared.outbox_events`.
+- `GET /api/v1/admin/requests?status_filter=PENDING|APPROVED|REJECTED` — **Exclusivo `ADMIN`**. Lista solicitações com identificação do solicitante (`requester`), revisor (`reviewer`), ponto alvo (`target_point`) e dados de limite proposto (`CAPACITY_LIMIT_CHANGE`).
+- `POST /api/v1/admin/requests/{request_id}/approve` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "review_note": "..." }` opcional (`extra="forbid"`). Executa trava `FOR UPDATE`:
+  - Em `NEW_POINT`: cria o ponto em `location.collection_points` com `publication_status = "DRAFT"` (nunca `VERIFIED` automático), vincula o solicitante em `location.point_managers` e emite eventos na `shared.outbox_events`.
+  - Em `LINK_EXISTING`: vincula o solicitante sem alterar dados cadastrais nem status de publicação do ponto existente.
+  - Em `CAPACITY_LIMIT_CHANGE`: aplica `proposed_max_capacity` no material alvo com atualização de `audit_note`, emissão de `MaxCapacityUpdated` e sem alteração automática de `publication_status`.
+  - Retorna `404 REQUEST_NOT_FOUND` ou `409 REQUEST_ALREADY_DECIDED` / `MANAGER_ALREADY_ASSIGNED`.
+- `POST /api/v1/admin/requests/{request_id}/reject` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "review_note": "..." }` (`min_length=4`, `extra="forbid"`). Marca `REJECTED` com trava `FOR UPDATE` e emite `PointRequestRejected`.

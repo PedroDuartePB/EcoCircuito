@@ -23,3 +23,14 @@ class AuthenticatedUser:
     role: UserRole
     email_verified: bool
     active: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class UserSummary:
+    """Resumo seguro de conta para consultas administrativas sem expor hash de senha."""
+
+    id: UUID
+    email: str
+    display_name: str | None
+    role: UserRole
+    active: bool

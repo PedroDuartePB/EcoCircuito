@@ -85,7 +85,7 @@ export async function loginUser(
   signal?: AbortSignal
 ): Promise<AuthenticatedUser> {
   await ensureCsrfToken(signal);
-  return apiClient.request<AuthenticatedUser>("/auth/login", {
+  await apiClient.request<AuthenticatedUser>("/auth/login", {
     method: "POST",
     credentials: "include",
     includeCsrf: true,
@@ -95,6 +95,17 @@ export async function loginUser(
     },
     signal,
   });
+
+  // Papel e permissões são determinados exclusivamente pela sessão validada em GET /auth/me
+  const verifiedUser = await fetchCurrentUser(signal);
+  if (!verifiedUser) {
+    throw new ApiError(
+      401,
+      "SESSION_VERIFICATION_FAILED",
+      "Não foi possível confirmar a sessão autenticada no servidor."
+    );
+  }
+  return verifiedUser;
 }
 
 export async function logoutUser(signal?: AbortSignal): Promise<void> {

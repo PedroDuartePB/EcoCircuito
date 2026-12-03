@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Protocol
-from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, Response, status
 
+from app.core.auth import verify_origin_and_csrf as verify_origin_and_csrf
 from app.core.config import Settings
 from app.modules.auth.application.use_cases import AuthService
 from app.modules.auth.domain.errors import AccountDisabledError, AuthDomainError
@@ -42,40 +42,6 @@ def get_csrf_manager(request: Request) -> CsrfTokenManager:
 def get_rate_limiter(request: Request) -> InMemoryRateLimiter:
     limiter: InMemoryRateLimiter = request.app.state.rate_limiter
     return limiter
-
-
-def _extract_origin(request: Request) -> str | None:
-    origin = request.headers.get("origin")
-    if origin:
-        return origin.strip().rstrip("/")
-    referer = request.headers.get("referer")
-    if referer:
-        parsed = urlsplit(referer.strip())
-        if parsed.scheme and parsed.netloc:
-            return f"{parsed.scheme}://{parsed.netloc}"
-    return None
-
-
-def verify_origin_and_csrf(request: Request) -> None:
-    """Valida Origin permitida e par double-submit CSRF assinado por HMAC."""
-    settings = get_auth_settings(request)
-    csrf_manager = get_csrf_manager(request)
-
-    origin = _extract_origin(request)
-    allowed = {item.rstrip("/") for item in settings.allowed_origins}
-    if not origin or origin not in allowed:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Origem da requisição não autorizada.",
-        )
-
-    cookie_token = request.cookies.get(settings.csrf_cookie_name)
-    header_token = request.headers.get("x-csrf-token")
-    if not csrf_manager.validate_pair(cookie_token=cookie_token, header_token=header_token):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Token de proteção CSRF ausente ou inválido.",
-        )
 
 
 def enforce_rate_limit(bucket: str, limit_attr: str) -> Callable[[Request], None]:

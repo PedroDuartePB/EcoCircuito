@@ -2,17 +2,63 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Protocol
+from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 
 from app.modules.auth.domain.errors import AccountDisabledError, AuthDomainError
-from app.shared.domain.auth import AuthenticatedUser, UserRole
+from app.shared.domain.auth import AuthenticatedUser, UserRole, UserSummary
 
 
 class TokenAuthenticator(Protocol):
     """Contrato reutilizável para outros módulos validarem sessão sem importar app.modules.auth."""
 
     def authenticate_access_token(self, *, access_token: str | None) -> AuthenticatedUser: ...
+
+    def get_user_summary(self, *, user_id: UUID) -> UserSummary | None: ...
+
+    def list_active_users_by_role(self, *, role: UserRole) -> list[UserSummary]: ...
+
+
+def _extract_origin(request: Request) -> str | None:
+    origin = request.headers.get("origin")
+    if origin:
+        return origin.strip().rstrip("/")
+    referer = request.headers.get("referer")
+    if referer:
+        parsed = urlsplit(referer.strip())
+        if parsed.scheme and parsed.netloc:
+            return f"{parsed.scheme}://{parsed.netloc}"
+    return None
+
+
+def verify_origin_and_csrf(request: Request) -> None:
+    """Valida Origin permitida e par double-submit CSRF assinado por HMAC."""
+    settings = request.app.state.settings
+    csrf_manager = request.app.state.csrf_manager
+
+    origin = _extract_origin(request)
+    allowed = {item.rstrip("/") for item in settings.allowed_origins}
+    if not origin or origin not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Origem da requisição não autorizada.",
+        )
+
+    cookie_token = request.cookies.get(settings.csrf_cookie_name)
+    header_token = request.headers.get("x-csrf-token")
+    if not csrf_manager.validate_pair(cookie_token=cookie_token, header_token=header_token):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Token de proteção CSRF ausente ou inválido.",
+        )
+
+
+def get_user_directory(request: Request) -> TokenAuthenticator:
+    """Fornece leitura segura de usuários sem acoplar outros módulos ao schema auth."""
+    directory: TokenAuthenticator = request.app.state.auth_service
+    return directory
 
 
 def get_current_user(request: Request) -> AuthenticatedUser:

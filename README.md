@@ -38,7 +38,7 @@ Para garantir a eficiência da solução, a plataforma contará com os seguintes
 
 A arquitetura implementada segue o padrão de **Monólito Modular Orientado a Eventos (Clean Architecture)** com **FastAPI (Python)**, **PostgreSQL + PostGIS** (uma única instância física com schemas lógicos separados: `location` para Location DB, `geo` para GeoDB, além de `auth`, `registry`, `education` e `shared`), e **React + Vite + TypeScript** em mesma origem lógica via proxy `/api`.
 
-> Consulte os detalhes em [docs/architecture/module-boundaries.md](docs/architecture/module-boundaries.md), [docs/architecture/ADRs.md](docs/architecture/ADRs.md) e [docs/security/phase0-baseline.md](docs/security/phase0-baseline.md). Para a revisão arquitetural e implementação da **Fase 1 (Autenticação, Contas Opcionais e RBAC)**, veja [docs/architecture/ADR-013-contas-opcionais-cidadao-e-historico.md](docs/architecture/ADR-013-contas-opcionais-cidadao-e-historico.md), [docs/api/contracts-pre-phase1.md](docs/api/contracts-pre-phase1.md) e [docs/security/phase1-implemented-guide.md](docs/security/phase1-implemented-guide.md).
+> Consulte os detalhes em [docs/architecture/module-boundaries.md](docs/architecture/module-boundaries.md), [docs/architecture/ADRs.md](docs/architecture/ADRs.md), [docs/security/phase0-baseline.md](docs/security/phase0-baseline.md), [docs/security/phase1-implemented-guide.md](docs/security/phase1-implemented-guide.md) e [docs/security/phase2-capacity-guide.md](docs/security/phase2-capacity-guide.md). Para contratos de API, veja [docs/api/contracts-pre-phase1.md](docs/api/contracts-pre-phase1.md).
 
 ### Execução com Docker Compose (Windows PowerShell e Linux/macOS)
 

@@ -43,11 +43,11 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
   });
 
   it("gestão pública não permite alterar capacidade operacional", () => {
-    render(<ManagementPreviewSection onOpenManagerAuth={vi.fn()} />);
+    render(<ManagementPreviewSection onOpenAuth={vi.fn()} />);
     expect(screen.queryByRole("button", { name: /Livre \(50%\)/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Quase cheio/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Lotado/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Acessar área do responsável/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Entrar \/ Criar conta/i })).toBeInTheDocument();
   });
 
   it("geolocalização não injeta texto 'Sua localização atual' no filtro manual", async () => {
@@ -174,7 +174,7 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
     expect(screen.queryByText(/ECO-202/i)).not.toBeInTheDocument();
   });
 
-  it("AuthModal no modo responsável não simula login nem permite autocadastro de gestor", async () => {
+  it("AuthModal unificado não simula login nem permite autocadastro de gestor ou admin", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -190,8 +190,6 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
     render(
       <AuthModal
         isOpen={true}
-        audience="manager"
-        onAudienceChange={vi.fn()}
         onClose={vi.fn()}
         onAuthSuccess={vi.fn()}
       />
@@ -199,10 +197,12 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
 
     expect(screen.queryByText(/Criar conta opcional/i)).not.toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/E-mail institucional/i), "gestora@example.org");
-    await user.type(screen.getByLabelText(/Senha/i), "SenhaSegura123");
+    await user.type(screen.getByLabelText(/^E-mail$/i), "gestora@example.org");
+    await user.type(screen.getByLabelText(/^Senha$/i), "SenhaSegura123");
     await user.click(screen.getByRole("button", { name: /^Entrar$/i }));
 
     expect(screen.queryByText(/Login realizado com sucesso/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: /^Criar conta$/i }));
+    expect(screen.getByText(/sempre criadas com perfil de cidadão \(CITIZEN\)/i)).toBeInTheDocument();
   });
 });

@@ -35,6 +35,19 @@ class SqlAlchemyUserRepository:
         row = self._session.execute(stmt).scalar_one_or_none()
         return row.to_domain() if row else None
 
+    def list_active_by_role(self, role: UserRole) -> list[UserAccount]:
+        stmt = (
+            select(UserModel)
+            .where(
+                UserModel.role == role.value,
+                UserModel.active.is_(True),
+                UserModel.deleted_at.is_(None),
+            )
+            .order_by(UserModel.email.asc())
+        )
+        rows = self._session.execute(stmt).scalars().all()
+        return [row.to_domain() for row in rows]
+
     def create(
         self,
         *,

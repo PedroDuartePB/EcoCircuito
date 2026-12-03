@@ -115,14 +115,179 @@ export interface AuthenticatedUser {
   managed_point_ids: string[];
 }
 
-/** Contrato futuro Fase 2 (dados privados restritos a gestor/admin autenticados) */
-export interface ManagerPointCapacity {
-  pointId: string;
-  materialId: string;
-  unit: string;
-  maxCapacity: number;
-  currentVolume: number;
+export type MaterialUnit = "KG" | "UNIT" | "LITER";
+
+export type PublicationStatus = "DRAFT" | "VERIFIED" | "SUSPENDED";
+
+export interface MaterialCatalogItem {
+  id: string;
+  slug: string;
+  name: string;
+  default_unit: MaterialUnit;
+}
+
+export interface ManagerPointSummary {
+  id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  opening_hours: string;
+  receiving_cost: ReceivingCostStatus;
+  publication_status: PublicationStatus;
+  capacity_status: PublicCapacityStatus;
+  configured_materials_count: number;
+  has_overcapacity?: boolean;
+  updated_at: string;
+}
+
+export interface ManagerMaterialCapacity {
+  point_id: string;
+  material_id: string;
+  material_name: string;
+  unit: MaterialUnit;
+  max_capacity: number;
+  current_volume: number;
+  occupancy_percentage: number;
+  is_overcapacity?: boolean;
+  excess_volume?: number;
   status: PublicCapacityStatus;
   version: number;
-  updatedAt: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface CapacityAuditEntry {
+  id: string;
+  material_id: string;
+  material_name: string;
+  actor_user_id: string | null;
+  actor_role: string;
+  previous_status: string;
+  new_status: string;
+  previous_version: number | null;
+  new_version: number;
+  new_unit: string;
+  new_max_capacity: number;
+  new_current_volume: number;
+  is_exceptional?: boolean;
+  overcapacity_reason?: string | null;
+  audit_note?: string | null;
+  created_at: string;
+}
+
+export interface ManagerPointCapacityDetails {
+  point: ManagerPointSummary;
+  capacities: ManagerMaterialCapacity[];
+  available_materials: MaterialCatalogItem[];
+  recent_audits: CapacityAuditEntry[];
+}
+
+export interface AssignedManagerSummary {
+  id: string;
+  email: string;
+  display_name: string | null;
+  active: boolean;
+}
+
+export interface AdminPointOverview {
+  id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  latitude: number | null;
+  longitude: number | null;
+  opening_hours: string;
+  receiving_cost: ReceivingCostStatus;
+  receiving_cost_details: string | null;
+  publication_status: PublicationStatus;
+  capacity_status: PublicCapacityStatus;
+  configured_materials_count: number;
+  managers: AssignedManagerSummary[];
+  verified_at: string | null;
+  updated_at: string;
+}
+
+/** Contrato privado de atualização de capacidade (PATCH /api/v1/points/{id}/capacity) */
+export interface CapacityUpdateInput {
+  pointId: string;
+  materialId: string;
+  unit: MaterialUnit;
+  maxCapacity: number;
+  currentVolume: number;
+  expectedVersion: number | null;
+}
+
+export interface CapacityLimitRequestInput {
+  pointId: string;
+  materialId: string;
+  proposedMaxCapacity: number;
+  requestNotes: string;
+}
+
+export interface AdminUpdateMaxCapacityInput {
+  pointId: string;
+  materialId: string;
+  newMaxCapacity: number;
+  expectedVersion: number | null;
+  reason: string;
+}
+
+export type PointRequestType = "NEW_POINT" | "LINK_EXISTING" | "CAPACITY_LIMIT_CHANGE";
+export type PointRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface ManagerDirectoryPoint {
+  id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  opening_hours: string;
+  publication_status: PublicationStatus;
+  already_assigned: boolean;
+  has_pending_request: boolean;
+}
+
+export interface TargetPointSummary {
+  id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  publication_status: PublicationStatus;
+}
+
+export interface ManagerPointRequest {
+  id: string;
+  request_type: PointRequestType;
+  status: PointRequestStatus;
+  target_point_id: string | null;
+  target_point: TargetPointSummary | null;
+  target_material_id?: string | null;
+  target_material_name?: string | null;
+  proposed_max_capacity?: number | null;
+  proposed_name: string | null;
+  proposed_address: string | null;
+  proposed_neighborhood: string | null;
+  proposed_city: string | null;
+  proposed_state: string | null;
+  proposed_latitude: number | null;
+  proposed_longitude: number | null;
+  proposed_opening_hours: string | null;
+  proposed_receiving_cost: ReceivingCostStatus | null;
+  proposed_receiving_cost_details: string | null;
+  request_notes: string | null;
+  review_note: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+}
+
+export interface AdminPointRequest extends ManagerPointRequest {
+  requester: AssignedManagerSummary | null;
+  reviewer: AssignedManagerSummary | null;
 }

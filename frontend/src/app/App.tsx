@@ -1,9 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, fetchApiReadiness } from "../api/client";
 import { AccountModal } from "../features/auth/components/AccountModal";
-import { AuthModal, type AuthAudience } from "../features/auth/components/AuthModal";
+import { AuthModal } from "../features/auth/components/AuthModal";
+import { ProtectedRoute, type SessionStatus } from "../features/auth/components/ProtectedRoute";
 import { logoutUser, restoreSessionIfPresent } from "../features/auth/services/authService";
 import { ManagementPreviewSection } from "../features/capacity/components/ManagementPreviewSection";
+import { AdminPage } from "../features/capacity/pages/AdminPage";
+import { ManagerPage } from "../features/capacity/pages/ManagerPage";
 import { CallToActionSection } from "../features/education/components/CallToActionSection";
 import { EducationSection } from "../features/education/components/EducationSection";
 import { HowItWorksSection } from "../features/education/components/HowItWorksSection";
@@ -17,6 +21,7 @@ import { searchCollectionPoints } from "../features/search/services/searchServic
 import { DemoBanner, type HealthState } from "../shared/components/DemoBanner";
 import { Footer } from "../shared/components/Footer";
 import { Header } from "../shared/components/Header";
+import { NotFoundPage } from "../shared/components/NotFoundPage";
 import { isDemoModeEnabled } from "../shared/config/dataMode";
 import {
   type AuthenticatedUser,
@@ -32,7 +37,9 @@ const INITIAL_FILTERS: PointSearchFilters = {
   onlyFree: false,
 };
 
-export const App: React.FC = () => {
+export const AppRoutes: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
   const demoMode = isDemoModeEnabled();
   const [health, setHealth] = useState<HealthState>({ kind: "loading" });
 
@@ -45,8 +52,9 @@ export const App: React.FC = () => {
   const [targetPointForDisposal, setTargetPointForDisposal] =
     useState<PublicCollectionPoint | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
+  const [sessionStatus, setSessionStatus] = useState<SessionStatus>("loading");
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authAudience, setAuthAudience] = useState<AuthAudience>("citizen");
   const [accountModalOpen, setAccountModalOpen] = useState(false);
 
   const loadPoints = useCallback(
@@ -77,6 +85,36 @@ export const App: React.FC = () => {
     []
   );
 
+  const loadSession = useCallback(async (signal?: AbortSignal) => {
+    setSessionStatus("loading");
+    setSessionError(null);
+    try {
+      const user = await restoreSessionIfPresent(signal);
+      if (signal?.aborted) {
+        return;
+      }
+      if (user) {
+        setCurrentUser(user);
+        setSessionStatus("authenticated");
+      } else {
+        setCurrentUser(null);
+        setSessionStatus("unauthenticated");
+      }
+    } catch (err) {
+      if (signal?.aborted || (err instanceof ApiError && err.code === "REQUEST_ABORTED")) {
+        return;
+      }
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Não foi possível verificar sua sessão no momento.";
+      // Navegação pública permanece disponível mesmo se sessão ou API estiver indisponível
+      setCurrentUser(null);
+      setSessionStatus("error");
+      setSessionError(message);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     fetchApiReadiness(controller.signal)
@@ -93,18 +131,12 @@ export const App: React.FC = () => {
       });
 
     void loadPoints(INITIAL_FILTERS, null, controller.signal);
-    restoreSessionIfPresent(controller.signal)
-      .then((user) => setCurrentUser(user))
-      .catch(() => {
-        // Navegação pública permanece disponível mesmo se sessão ou API estiver indisponível
-        setCurrentUser(null);
-      });
+    void loadSession(controller.signal);
 
     return () => controller.abort();
-  }, [loadPoints]);
+  }, [loadPoints, loadSession]);
 
-  const handleOpenAuth = useCallback((audience: AuthAudience) => {
-    setAuthAudience(audience);
+  const handleOpenAuth = useCallback(() => {
     setAuthModalOpen(true);
   }, []);
 
@@ -113,9 +145,14 @@ export const App: React.FC = () => {
       await logoutUser();
     } finally {
       setCurrentUser(null);
+      setSessionStatus("unauthenticated");
+      setSessionError(null);
       setAccountModalOpen(false);
+      if (location.pathname !== "/") {
+        navigate("/", { replace: true });
+      }
     }
-  }, []);
+  }, [location.pathname, navigate]);
 
   const handleHeroSearch = (searchData: { locationQuery: string; materialType: string }) => {
     const updated: PointSearchFilters = {
@@ -163,13 +200,12 @@ export const App: React.FC = () => {
     void loadPoints(updated, userCoords);
   };
 
-  return (
+  const homePage = (
     <div className="min-h-screen flex flex-col bg-surface-page text-ink-base">
       <DemoBanner demoMode={demoMode} health={health} />
       <Header
         currentUser={currentUser}
-        onOpenCitizenAuth={() => handleOpenAuth("citizen")}
-        onOpenManagerAuth={() => handleOpenAuth("manager")}
+        onOpenAuth={handleOpenAuth}
         onOpenAccount={() => setAccountModalOpen(true)}
         onLogout={handleLogout}
       />
@@ -211,10 +247,7 @@ export const App: React.FC = () => {
 
         <ImpactSection />
 
-        <ManagementPreviewSection
-          currentUser={currentUser}
-          onOpenManagerAuth={() => handleOpenAuth("manager")}
-        />
+        <ManagementPreviewSection currentUser={currentUser} onOpenAuth={handleOpenAuth} />
 
         <SDGSection />
 
@@ -235,13 +268,77 @@ export const App: React.FC = () => {
       </main>
 
       <Footer />
+    </div>
+  );
+
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={homePage} />
+        <Route
+          path="/gestor"
+          element={
+            <ProtectedRoute
+              allowedRoles={["POINT_MANAGER"]}
+              sessionStatus={sessionStatus}
+              currentUser={currentUser}
+              sessionError={sessionError}
+              onRetrySession={() => {
+                void loadSession();
+              }}
+              onOpenAuth={handleOpenAuth}
+            >
+              {currentUser ? (
+                <ManagerPage
+                  currentUser={currentUser}
+                  onOpenAccount={() => setAccountModalOpen(true)}
+                  onLogout={handleLogout}
+                />
+              ) : null}
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute
+              allowedRoles={["ADMIN"]}
+              sessionStatus={sessionStatus}
+              currentUser={currentUser}
+              sessionError={sessionError}
+              onRetrySession={() => {
+                void loadSession();
+              }}
+              onOpenAuth={handleOpenAuth}
+            >
+              {currentUser ? (
+                <AdminPage
+                  currentUser={currentUser}
+                  onOpenAccount={() => setAccountModalOpen(true)}
+                  onLogout={handleLogout}
+                />
+              ) : null}
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
 
       <AuthModal
         isOpen={authModalOpen}
-        audience={authAudience}
-        onAudienceChange={setAuthAudience}
         onClose={() => setAuthModalOpen(false)}
-        onAuthSuccess={(user) => setCurrentUser(user)}
+        onAuthSuccess={(user) => {
+          setCurrentUser(user);
+          setSessionStatus("authenticated");
+          setSessionError(null);
+          if (user.role === "POINT_MANAGER") {
+            navigate("/gestor");
+          } else if (user.role === "ADMIN") {
+            navigate("/admin");
+          } else if (location.pathname !== "/") {
+            navigate("/");
+          }
+        }}
       />
 
       <AccountModal
@@ -249,10 +346,23 @@ export const App: React.FC = () => {
         user={currentUser}
         onClose={() => setAccountModalOpen(false)}
         onLogout={handleLogout}
-        onAccountDeleted={() => setCurrentUser(null)}
+        onAccountDeleted={() => {
+          setCurrentUser(null);
+          setSessionStatus("unauthenticated");
+          setSessionError(null);
+          if (location.pathname !== "/") {
+            navigate("/", { replace: true });
+          }
+        }}
       />
-    </div>
+    </>
   );
 };
+
+export const App: React.FC = () => (
+  <BrowserRouter>
+    <AppRoutes />
+  </BrowserRouter>
+);
 
 export default App;
