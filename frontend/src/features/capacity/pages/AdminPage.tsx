@@ -7,12 +7,14 @@ interface AdminPageProps {
   currentUser: AuthenticatedUser;
   onOpenAccount: () => void;
   onLogout: () => Promise<void>;
+  onPublicCatalogChanged?: () => void;
 }
 
 export const AdminPage: React.FC<AdminPageProps> = ({
   currentUser,
   onOpenAccount,
   onLogout,
+  onPublicCatalogChanged,
 }) => {
   return (
     <WorkspaceLayout
@@ -21,7 +23,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       onOpenAccount={onOpenAccount}
       onLogout={onLogout}
     >
-      <AdminDashboard currentUser={currentUser} />
+      <AdminDashboard
+        currentUser={currentUser}
+        onPublicCatalogChanged={onPublicCatalogChanged}
+      />
     </WorkspaceLayout>
   );
 };

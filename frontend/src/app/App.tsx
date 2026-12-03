@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, fetchApiReadiness } from "../api/client";
 import { AccountModal } from "../features/auth/components/AccountModal";
@@ -17,24 +17,46 @@ import { DisposalSection } from "../features/registry/components/DisposalSection
 import { ImpactSection } from "../features/registry/components/ImpactSection";
 import { CollectionPointsSection } from "../features/search/components/CollectionPointsSection";
 import { HeroSection } from "../features/search/components/HeroSection";
-import { searchCollectionPoints } from "../features/search/services/searchService";
+import { PointSuggestionModal } from "../features/search/components/PointSuggestionModal";
+import {
+  fetchPublicMaterials,
+  searchCollectionPointsPage,
+} from "../features/search/services/searchService";
 import { DemoBanner, type HealthState } from "../shared/components/DemoBanner";
 import { Footer } from "../shared/components/Footer";
 import { Header } from "../shared/components/Header";
 import { NotFoundPage } from "../shared/components/NotFoundPage";
 import { isDemoModeEnabled } from "../shared/config/dataMode";
 import {
+  DEFAULT_REGION,
+  JOAO_PESSOA_REGION,
+  REGIONAL_PRESET_CENTERS,
+  type RegionalPresetCenter,
+} from "../shared/config/regionConfig";
+import {
   type AuthenticatedUser,
   type GeoCoordinates,
+  type MaterialCatalogItem,
   type PointSearchFilters,
   type PublicCollectionPoint,
+  type SearchCenterReference,
 } from "../shared/types/domain";
 
 const INITIAL_FILTERS: PointSearchFilters = {
   locationQuery: "",
+  materialId: undefined,
   materialType: "all",
+  radiusKm: DEFAULT_REGION.defaultRadiusKm,
+  availability: "ALL",
   onlyAvailable: false,
   onlyFree: false,
+};
+
+const INITIAL_CENTER: SearchCenterReference = {
+  latitude: DEFAULT_REGION.latitude,
+  longitude: DEFAULT_REGION.longitude,
+  label: DEFAULT_REGION.name,
+  isDefaultRegion: true,
 };
 
 export const AppRoutes: React.FC = () => {
@@ -44,11 +66,18 @@ export const AppRoutes: React.FC = () => {
   const [health, setHealth] = useState<HealthState>({ kind: "loading" });
 
   const [points, setPoints] = useState<PublicCollectionPoint[]>([]);
+  const [totalResults, setTotalResults] = useState<number>(0);
+  const [materials, setMaterials] = useState<MaterialCatalogItem[]>([]);
+  const [searchCenter, setSearchCenter] = useState<SearchCenterReference>(INITIAL_CENTER);
+  const [activeRegion, setActiveRegion] = useState<RegionalPresetCenter | null>(
+    REGIONAL_PRESET_CENTERS[0]
+  );
   const [isLoadingPoints, setIsLoadingPoints] = useState<boolean>(true);
   const [pointsError, setPointsError] = useState<string | null>(null);
 
   const [filters, setFilters] = useState<PointSearchFilters>(INITIAL_FILTERS);
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null);
+  const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
   const [targetPointForDisposal, setTargetPointForDisposal] =
     useState<PublicCollectionPoint | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
@@ -56,18 +85,32 @@ export const AppRoutes: React.FC = () => {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [accountModalOpen, setAccountModalOpen] = useState(false);
+  const previousPathnameRef = useRef<string>(location.pathname);
+  const catalogNeedsRefreshRef = useRef<boolean>(false);
 
   const loadPoints = useCallback(
     async (
       currentFilters: PointSearchFilters,
       coords: GeoCoordinates | null,
+      regionPreset: RegionalPresetCenter | null,
       signal?: AbortSignal
     ) => {
       setIsLoadingPoints(true);
       setPointsError(null);
+      const effectiveCoords: GeoCoordinates = coords ?? {
+        latitude: regionPreset?.latitude ?? DEFAULT_REGION.latitude,
+        longitude: regionPreset?.longitude ?? DEFAULT_REGION.longitude,
+      };
       try {
-        const results = await searchCollectionPoints(currentFilters, coords, signal);
-        setPoints(results);
+        const result = await searchCollectionPointsPage(currentFilters, effectiveCoords, signal);
+        setPoints(result.items);
+        setTotalResults(result.total);
+        setSearchCenter({
+          ...result.center,
+          label: coords
+            ? "Sua localização atual"
+            : regionPreset?.label || result.center.label,
+        });
       } catch (err) {
         if (err instanceof ApiError && err.code === "REQUEST_ABORTED") {
           return;
@@ -77,6 +120,7 @@ export const AppRoutes: React.FC = () => {
             ? err.message
             : "Não foi possível carregar os pontos de coleta.";
         setPoints([]);
+        setTotalResults(0);
         setPointsError(message);
       } finally {
         setIsLoadingPoints(false);
@@ -130,11 +174,27 @@ export const AppRoutes: React.FC = () => {
         setHealth({ kind: "error", message });
       });
 
-    void loadPoints(INITIAL_FILTERS, null, controller.signal);
+    fetchPublicMaterials(controller.signal)
+      .then((list) => setMaterials(list))
+      .catch(() => {
+        // Falha no catálogo não substitui por dados falsos; chips ficam vazios com "Todos os materiais"
+      });
+
+    void loadPoints(INITIAL_FILTERS, null, REGIONAL_PRESET_CENTERS[0], controller.signal);
     void loadSession(controller.signal);
 
     return () => controller.abort();
   }, [loadPoints, loadSession]);
+
+  useEffect(() => {
+    const previousPath = previousPathnameRef.current;
+    previousPathnameRef.current = location.pathname;
+    const cameFromWorkspace = previousPath === "/admin" || previousPath === "/gestor";
+    if (location.pathname === "/" && (cameFromWorkspace || catalogNeedsRefreshRef.current)) {
+      catalogNeedsRefreshRef.current = false;
+      void loadPoints(filters, userCoords, activeRegion);
+    }
+  }, [location.pathname, filters, userCoords, activeRegion, loadPoints]);
 
   const handleOpenAuth = useCallback(() => {
     setAuthModalOpen(true);
@@ -154,50 +214,85 @@ export const AppRoutes: React.FC = () => {
     }
   }, [location.pathname, navigate]);
 
-  const handleHeroSearch = (searchData: { locationQuery: string; materialType: string }) => {
+  const handleHeroSearch = (searchData: {
+    locationQuery: string;
+    materialId: string;
+    radiusKm: number;
+  }) => {
+    const matchedMat = materials.find((m) => m.id === searchData.materialId);
     const updated: PointSearchFilters = {
       ...filters,
       locationQuery: searchData.locationQuery,
-      materialType: searchData.materialType,
+      materialId: searchData.materialId === "all" ? undefined : searchData.materialId,
+      materialType: matchedMat ? matchedMat.name : "all",
+      radiusKm: searchData.radiusKm,
     };
     setFilters(updated);
-    void loadPoints(updated, userCoords);
+    void loadPoints(updated, userCoords, activeRegion);
+  };
+
+  const handleSelectRegionPreset = (preset: RegionalPresetCenter) => {
+    setUserCoords(null);
+    setActiveRegion(preset);
+    const updated: PointSearchFilters = { ...filters, locationQuery: "" };
+    setFilters(updated);
+    void loadPoints(updated, null, preset);
   };
 
   const handleLocateUser = (coords: GeoCoordinates) => {
     setUserCoords(coords);
+    setActiveRegion(null);
     // Separa explicitamente coordenadas geográficas de filtro textual
     const updated: PointSearchFilters = {
       ...filters,
       locationQuery: "",
     };
     setFilters(updated);
-    void loadPoints(updated, coords);
+    void loadPoints(updated, coords, null);
   };
 
   const handleClearLocation = () => {
     setUserCoords(null);
-    void loadPoints(filters, null);
+    const defaultPreset = REGIONAL_PRESET_CENTERS[0];
+    setActiveRegion(defaultPreset);
+    void loadPoints(filters, null, defaultPreset);
   };
 
   const handleFilterChange = (newFilters: PointSearchFilters) => {
     setFilters(newFilters);
-    void loadPoints(newFilters, userCoords);
+    void loadPoints(newFilters, userCoords, activeRegion);
   };
 
   const handleResetAll = () => {
     setUserCoords(null);
+    const defaultPreset = REGIONAL_PRESET_CENTERS[0];
+    setActiveRegion(defaultPreset);
     setFilters(INITIAL_FILTERS);
-    void loadPoints(INITIAL_FILTERS, null);
+    void loadPoints(INITIAL_FILTERS, null, defaultPreset);
+  };
+
+  const handleSearchInJoaoPessoa = () => {
+    setUserCoords(null);
+    setActiveRegion(JOAO_PESSOA_REGION);
+    const updated: PointSearchFilters = {
+      ...filters,
+      locationQuery: "",
+    };
+    setFilters(updated);
+    void loadPoints(updated, null, JOAO_PESSOA_REGION);
   };
 
   const handleFilterByMaterialFromGuide = (materialName: string) => {
+    const matched = materials.find(
+      (m) => m.name.toLowerCase() === materialName.trim().toLowerCase()
+    );
     const updated: PointSearchFilters = {
       ...filters,
+      materialId: matched?.id,
       materialType: materialName,
     };
     setFilters(updated);
-    void loadPoints(updated, userCoords);
+    void loadPoints(updated, userCoords, activeRegion);
   };
 
   const homePage = (
@@ -213,20 +308,30 @@ export const AppRoutes: React.FC = () => {
       <main id="conteudo-principal" className="flex-grow" tabIndex={-1}>
         <HeroSection
           locationQuery={filters.locationQuery}
-          materialType={filters.materialType}
+          materialId={filters.materialId || "all"}
+          radiusKm={filters.radiusKm ?? DEFAULT_REGION.defaultRadiusKm}
+          materials={materials}
           userCoords={userCoords}
+          activeRegion={activeRegion}
           onSearch={handleHeroSearch}
+          onSelectRegionPreset={handleSelectRegionPreset}
           onLocateUser={handleLocateUser}
           onClearLocation={handleClearLocation}
         />
 
         <CollectionPointsSection
           points={points}
+          totalResults={totalResults}
+          materials={materials}
+          searchCenter={searchCenter}
+          activeRegionId={activeRegion?.id}
           isLoading={isLoadingPoints}
           errorMessage={pointsError}
           filters={filters}
           onFilterChange={handleFilterChange}
+          onSearchInJoaoPessoa={handleSearchInJoaoPessoa}
           onResetAll={handleResetAll}
+          onOpenSuggestionModal={() => setSuggestionModalOpen(true)}
           userCoords={userCoords}
           onOpenDisposalForPoint={(pt) => {
             setTargetPointForDisposal(pt);
@@ -316,6 +421,9 @@ export const AppRoutes: React.FC = () => {
                   currentUser={currentUser}
                   onOpenAccount={() => setAccountModalOpen(true)}
                   onLogout={handleLogout}
+                  onPublicCatalogChanged={() => {
+                    catalogNeedsRefreshRef.current = true;
+                  }}
                 />
               ) : null}
             </ProtectedRoute>
@@ -354,6 +462,11 @@ export const AppRoutes: React.FC = () => {
             navigate("/", { replace: true });
           }
         }}
+      />
+
+      <PointSuggestionModal
+        isOpen={suggestionModalOpen}
+        onClose={() => setSuggestionModalOpen(false)}
       />
     </>
   );

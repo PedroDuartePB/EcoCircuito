@@ -1,134 +1,134 @@
-import { apiClient } from "../../../api/client";
-import { isDemoModeEnabled } from "../../../shared/config/dataMode";
+import { apiClient, ensureCsrfToken } from "../../../api/client";
+import { DEFAULT_REGION } from "../../../shared/config/regionConfig";
 import {
+  type AdminPointSuggestion,
   type GeoCoordinates,
+  type MaterialCatalogItem,
   type PointSearchFilters,
   type PublicCapacityStatus,
   type PublicCollectionPoint,
+  type PublicPointSuggestionInput,
+  type PublicSearchResultPage,
+  type PublicSuggestionReceipt,
+  type ReceivingCostStatus,
+  type SuggestionApprovalAction,
+  type SuggestionStatus,
+  type WeeklyOpeningHours,
 } from "../../../shared/types/domain";
-import { DEMO_COLLECTION_POINTS } from "../data/demoPoints";
+import { formatLegacyOrUnknownHours } from "../../../shared/utils/openingHours";
 
-const CAPACITY_WEIGHT: Record<PublicCapacityStatus, number> = {
-  AVAILABLE: 0,
-  NEAR_LIMIT: 1,
-  NOT_INFORMED: 2,
-  FULL: 3,
-};
-
-function calculateDemoDistanceKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const earthRadiusKm = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return parseFloat((earthRadiusKm * c).toFixed(1));
+interface BackendAcceptedMaterial {
+  material_id: string;
+  material_name: string;
+  slug: string;
+  availability: PublicCapacityStatus;
 }
 
-function filterAndRankDemoPoints(
-  filters: PointSearchFilters,
-  userCoords: GeoCoordinates | null
-): PublicCollectionPoint[] {
-  let results: PublicCollectionPoint[] = DEMO_COLLECTION_POINTS.map((pt) => ({
-    ...pt,
-    distanceKm: userCoords
-      ? calculateDemoDistanceKm(userCoords.latitude, userCoords.longitude, pt.latitude, pt.longitude)
-      : undefined,
-  }));
-
-  // Filtro textual aplicado somente quando o usuário digitou localidade manual
-  if (filters.locationQuery.trim() !== "") {
-    const qTokens = filters.locationQuery
-      .toLowerCase()
-      .replace(/[,.-]/g, " ")
-      .split(/\s+/)
-      .filter((t) => t.length > 0);
-
-    results = results.filter((p) => {
-      const fullString = `${p.name} ${p.address} ${p.neighborhood} ${p.city} ${p.state}`.toLowerCase();
-      return (
-        qTokens.every((token) => fullString.includes(token)) ||
-        qTokens.some((token) => token.length >= 3 && fullString.includes(token))
-      );
-    });
-  }
-
-  if (filters.materialType && filters.materialType !== "all") {
-    const mat = filters.materialType.toLowerCase();
-    results = results.filter((p) =>
-      p.acceptedMaterials.some((m) => m.toLowerCase().includes(mat))
-    );
-  }
-
-  if (filters.onlyAvailable) {
-    results = results.filter((p) => p.capacityStatus !== "FULL" && p.capacityStatus !== "NOT_INFORMED");
-  }
-
-  if (filters.onlyFree) {
-    results = results.filter((p) => p.receivingCost === "FREE");
-  }
-
-  // Ranking imparcial: disponibilidade -> menor distância -> ID determinístico
-  results.sort((a, b) => {
-    const weightDiff = CAPACITY_WEIGHT[a.capacityStatus] - CAPACITY_WEIGHT[b.capacityStatus];
-    if (weightDiff !== 0) {
-      return weightDiff;
-    }
-
-    const distA = a.distanceKm ?? Number.POSITIVE_INFINITY;
-    const distB = b.distanceKm ?? Number.POSITIVE_INFINITY;
-    if (distA !== distB) {
-      return distA - distB;
-    }
-
-    return a.id.localeCompare(b.id);
-  });
-
-  return results;
+interface BackendSearchPoint {
+  id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  latitude: number | null;
+  longitude: number | null;
+  has_coordinates: boolean;
+  distance_meters: number | null;
+  distance_km: number | null;
+  opening_hours: string;
+  weekly_hours?: WeeklyOpeningHours | null;
+  receiving_cost: ReceivingCostStatus;
+  receiving_cost_details: string | null;
+  capacity_status: PublicCapacityStatus;
+  accepted_materials: BackendAcceptedMaterial[];
+  verified: boolean;
+  verified_at: string | null;
+  updated_at: string;
 }
 
-export async function searchCollectionPoints(
-  filters: PointSearchFilters,
-  userCoords: GeoCoordinates | null,
+interface BackendSearchResult {
+  center: {
+    latitude: number;
+    longitude: number;
+    label: string;
+    is_default_region: boolean;
+  };
+  radius_km: number;
+  total: number;
+  page: number;
+  page_size: number;
+  items: BackendSearchPoint[];
+}
+
+function mapBackendPointToPublic(item: BackendSearchPoint): PublicCollectionPoint {
+  return {
+    id: item.id,
+    name: item.name,
+    address: item.address,
+    neighborhood: item.neighborhood,
+    city: item.city,
+    state: item.state,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    hasCoordinates: item.has_coordinates,
+    distanceMeters: item.distance_meters ?? undefined,
+    distanceKm: item.distance_km ?? undefined,
+    operatingHours: {
+      weekdays: formatLegacyOrUnknownHours(item.opening_hours),
+      weeklyHours: item.weekly_hours ?? null,
+    },
+    acceptedMaterials: item.accepted_materials.map((m) => m.material_name),
+    rejectedMaterials: [],
+    servicesOffered: [],
+    capacityStatus: item.capacity_status,
+    capacityByMaterial: item.accepted_materials.map((m) => ({
+      material: m.material_name,
+      status: m.availability,
+    })),
+    verified: item.verified,
+    receivingCost: item.receiving_cost,
+    costDescription: item.receiving_cost_details ?? undefined,
+    receivingConditions:
+      item.receiving_cost_details ||
+      (item.receiving_cost === "FREE"
+        ? "Recebimento gratuito para entregas compatíveis com a capacidade."
+        : "Condições específicas devem ser consultadas no local."),
+    updatedAt: item.updated_at ? item.updated_at.slice(0, 10) : null,
+    demonstrationOnly: false,
+  };
+}
+
+export async function fetchPublicMaterials(
   signal?: AbortSignal
-): Promise<PublicCollectionPoint[]> {
-  if (isDemoModeEnabled()) {
-    return filterAndRankDemoPoints(filters, userCoords);
-  }
+): Promise<MaterialCatalogItem[]> {
+  return apiClient.request<MaterialCatalogItem[]>("/materials", {
+    method: "GET",
+    credentials: "omit",
+    signal,
+  });
+}
 
-  // Contratos futuros da Fase 3 (nunca mascarar erro HTTP com fallback silencioso)
-  if (userCoords) {
-    const response = await apiClient.request<{ items: PublicCollectionPoint[] }>("/points/search", {
-      method: "POST",
-      credentials: "omit",
-      body: {
-        latitude: userCoords.latitude,
-        longitude: userCoords.longitude,
-        radius_km: 30,
-        material_name: filters.materialType === "all" ? undefined : filters.materialType,
-        only_available: filters.onlyAvailable,
-        only_free: filters.onlyFree,
-      },
-      signal,
-    });
-    return response.items;
-  }
-
+export async function searchCollectionPointsPage(
+  filters: PointSearchFilters,
+  centerCoords: GeoCoordinates | null,
+  signal?: AbortSignal
+): Promise<PublicSearchResultPage> {
   const params = new URLSearchParams();
+  const effectiveLat = centerCoords ? centerCoords.latitude : DEFAULT_REGION.latitude;
+  const effectiveLon = centerCoords ? centerCoords.longitude : DEFAULT_REGION.longitude;
+  params.set("lat", String(effectiveLat));
+  params.set("lon", String(effectiveLon));
+  params.set("radius_km", String(filters.radiusKm ?? DEFAULT_REGION.defaultRadiusKm));
+
   if (filters.locationQuery.trim()) {
-    params.set("city", filters.locationQuery.trim());
+    params.set("q", filters.locationQuery.trim());
   }
-  if (filters.materialType && filters.materialType !== "all") {
-    params.set("material", filters.materialType);
+  if (filters.materialId) {
+    params.set("material_id", filters.materialId);
+  }
+  if (filters.availability && filters.availability !== "ALL") {
+    params.set("availability", filters.availability);
   }
   if (filters.onlyAvailable) {
     params.set("only_available", "true");
@@ -136,15 +136,118 @@ export async function searchCollectionPoints(
   if (filters.onlyFree) {
     params.set("only_free", "true");
   }
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
 
-  const query = params.toString();
-  const response = await apiClient.request<{ items: PublicCollectionPoint[] }>(
-    query ? `/points?${query}` : "/points",
+  const response = await apiClient.request<BackendSearchResult>(
+    `/points/search?${params.toString()}`,
     {
       method: "GET",
       credentials: "omit",
       signal,
     }
   );
-  return response.items;
+
+  return {
+    center: {
+      latitude: response.center.latitude,
+      longitude: response.center.longitude,
+      label: response.center.label,
+      isDefaultRegion: response.center.is_default_region,
+    },
+    radiusKm: response.radius_km,
+    total: response.total,
+    page: response.page,
+    pageSize: response.page_size,
+    items: response.items.map(mapBackendPointToPublic),
+  };
+}
+
+export async function searchCollectionPoints(
+  filters: PointSearchFilters,
+  userCoords: GeoCoordinates | null,
+  signal?: AbortSignal
+): Promise<PublicCollectionPoint[]> {
+  const page = await searchCollectionPointsPage(filters, userCoords, signal);
+  return page.items;
+}
+
+export async function submitPublicPointSuggestion(
+  input: PublicPointSuggestionInput,
+  signal?: AbortSignal
+): Promise<PublicSuggestionReceipt> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<PublicSuggestionReceipt>("/points/suggestions", {
+    method: "POST",
+    credentials: "include",
+    includeCsrf: true,
+    body: {
+      name: input.name.trim(),
+      address: input.address.trim(),
+      neighborhood: input.neighborhood.trim(),
+      city: input.city.trim(),
+      state: input.state.trim(),
+      location_reference: input.locationReference?.trim() || null,
+      latitude: input.latitude ?? null,
+      longitude: input.longitude ?? null,
+      notes: input.notes?.trim() || null,
+    },
+    signal,
+  });
+}
+
+export async function fetchAdminSuggestions(
+  statusFilter?: SuggestionStatus,
+  signal?: AbortSignal
+): Promise<AdminPointSuggestion[]> {
+  const qs = statusFilter ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
+  return apiClient.request<AdminPointSuggestion[]>(`/admin/suggestions${qs}`, {
+    method: "GET",
+    credentials: "include",
+    signal,
+  });
+}
+
+export async function approveAdminSuggestion(
+  suggestionId: string,
+  action: SuggestionApprovalAction,
+  options?: { existingPointId?: string; reviewNote?: string },
+  signal?: AbortSignal
+): Promise<AdminPointSuggestion> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<AdminPointSuggestion>(
+    `/admin/suggestions/${suggestionId}/approve`,
+    {
+      method: "POST",
+      credentials: "include",
+      includeCsrf: true,
+      body: {
+        action,
+        existing_point_id: options?.existingPointId || null,
+        review_note: options?.reviewNote?.trim() || null,
+      },
+      signal,
+    }
+  );
+}
+
+export async function rejectAdminSuggestion(
+  suggestionId: string,
+  reviewNote: string,
+  signal?: AbortSignal
+): Promise<AdminPointSuggestion> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<AdminPointSuggestion>(
+    `/admin/suggestions/${suggestionId}/reject`,
+    {
+      method: "POST",
+      credentials: "include",
+      includeCsrf: true,
+      body: {
+        review_note: reviewNote.trim(),
+      },
+      signal,
+    }
+  );
 }

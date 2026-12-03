@@ -5,7 +5,15 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
+
+from app.shared.domain.capacity import (
+    CapacityStatus,
+    PublicationStatus,
+    ReceivingCost,
+    summarize_point_capacity_status,
+)
 
 from .errors import (
     CapacityLimitExceededError,
@@ -13,6 +21,7 @@ from .errors import (
     InvalidCapacityError,
     InvalidCoordinatesError,
     InvalidOvercapacityReasonError,
+    InvalidPointInfoError,
     MaxCapacityChangeRestrictedError,
 )
 
@@ -25,29 +34,13 @@ class MaterialUnit(StrEnum):
     LITER = "LITER"
 
 
-class CapacityStatus(StrEnum):
-    """Estados categóricos públicos de disponibilidade de capacidade."""
-
-    AVAILABLE = "AVAILABLE"
-    NEAR_LIMIT = "NEAR_LIMIT"
-    FULL = "FULL"
-    NOT_INFORMED = "NOT_INFORMED"
-
-
-class PublicationStatus(StrEnum):
-    """Ciclo de validação/publicação de ponto de coleta (ADR-010)."""
-
-    DRAFT = "DRAFT"
-    VERIFIED = "VERIFIED"
-    SUSPENDED = "SUSPENDED"
-
-
-class ReceivingCost(StrEnum):
-    """Política explícita de custo de recebimento (ADR-011)."""
-
-    FREE = "FREE"
-    PAID = "PAID"
-    NOT_INFORMED = "NOT_INFORMED"
+__all__ = [
+    "CapacityStatus",
+    "MaterialUnit",
+    "PublicationStatus",
+    "ReceivingCost",
+    "summarize_point_capacity_status",
+]
 
 
 class PointRequestType(StrEnum):
@@ -121,19 +114,6 @@ def compute_occupancy_percentage(
     return ((clean_volume / clean_max) * _HUNDRED).quantize(Decimal("0.01"))
 
 
-def summarize_point_capacity_status(statuses: list[CapacityStatus]) -> CapacityStatus:
-    """Consolida disponibilidade pública agregada sem presumir capacidade não informada."""
-    if not statuses:
-        return CapacityStatus.NOT_INFORMED
-    if any(item == CapacityStatus.AVAILABLE for item in statuses):
-        return CapacityStatus.AVAILABLE
-    if any(item == CapacityStatus.NEAR_LIMIT for item in statuses):
-        return CapacityStatus.NEAR_LIMIT
-    if any(item == CapacityStatus.FULL for item in statuses):
-        return CapacityStatus.FULL
-    return CapacityStatus.NOT_INFORMED
-
-
 def validate_unit_compatibility(*, requested: MaterialUnit, expected: MaterialUnit) -> None:
     """Impede mistura incompatível entre unidades (kg, unidades, litros)."""
     if requested != expected:
@@ -160,6 +140,104 @@ def validate_coordinates(
             "Coordenadas fora dos limites válidos (lat [-90, 90], lon [-180, 180])."
         )
     return latitude, longitude
+
+
+VALID_BR_STATES: frozenset[str] = frozenset(
+    {
+        "AC",
+        "AL",
+        "AP",
+        "AM",
+        "BA",
+        "CE",
+        "DF",
+        "ES",
+        "GO",
+        "MA",
+        "MT",
+        "MS",
+        "MG",
+        "PA",
+        "PB",
+        "PR",
+        "PE",
+        "PI",
+        "RJ",
+        "RN",
+        "RS",
+        "RO",
+        "RR",
+        "SC",
+        "SP",
+        "SE",
+        "TO",
+    }
+)
+
+
+def _clean_text_field(value: str, *, field_label: str, min_len: int, max_len: int) -> str:
+    if any(ord(ch) < 32 for ch in value):
+        raise InvalidPointInfoError(f"{field_label} contém caracteres inválidos.")
+    cleaned = " ".join(value.strip().split())
+    if len(cleaned) < min_len:
+        raise InvalidPointInfoError(
+            f"{field_label} deve ter pelo menos {min_len} caracteres válidos."
+        )
+    if len(cleaned) > max_len:
+        raise InvalidPointInfoError(
+            f"{field_label} excede o limite máximo de {max_len} caracteres."
+        )
+    if sum(1 for ch in cleaned if ch.isalpha()) < 2:
+        raise InvalidPointInfoError(
+            f"{field_label} deve conter texto descritivo válido (não apenas números ou símbolos)."
+        )
+    return cleaned
+
+
+def validate_point_info_inputs(
+    *,
+    name: str,
+    address: str,
+    neighborhood: str,
+    city: str,
+    state: str,
+    receiving_cost: ReceivingCost,
+    receiving_cost_details: str | None,
+) -> tuple[str, str, str, str, str, ReceivingCost, str | None]:
+    """Valida e normaliza campos cadastrais públicos de um ponto de coleta."""
+    clean_name = _clean_text_field(
+        name, field_label="Nome do estabelecimento", min_len=2, max_len=160
+    )
+    clean_address = _clean_text_field(address, field_label="Endereço", min_len=4, max_len=280)
+    clean_neighborhood = _clean_text_field(
+        neighborhood, field_label="Bairro", min_len=2, max_len=120
+    )
+    clean_city = _clean_text_field(city, field_label="Cidade", min_len=2, max_len=120)
+
+    clean_state = state.strip().upper()
+    if clean_state not in VALID_BR_STATES:
+        raise InvalidPointInfoError("Informe uma UF brasileira válida com 2 letras (ex.: PB, PE).")
+
+    clean_details: str | None = None
+    if receiving_cost_details is not None:
+        if any(ord(ch) < 32 for ch in receiving_cost_details):
+            raise InvalidPointInfoError("Detalhes de recebimento contêm caracteres inválidos.")
+        stripped_details = " ".join(receiving_cost_details.strip().split())
+        if len(stripped_details) > 240:
+            raise InvalidPointInfoError(
+                "Detalhes de recebimento excedem o limite máximo de 240 caracteres."
+            )
+        clean_details = stripped_details or None
+
+    return (
+        clean_name,
+        clean_address,
+        clean_neighborhood,
+        clean_city,
+        clean_state,
+        receiving_cost,
+        clean_details,
+    )
 
 
 _MIN_OVERCAPACITY_REASON_LEN = 10
@@ -298,6 +376,7 @@ class CollectionPoint:
     latitude: float | None
     longitude: float | None
     opening_hours: str
+    weekly_hours: dict[str, Any] | None = None
     receiving_cost: ReceivingCost
     receiving_cost_details: str | None
     publication_status: PublicationStatus

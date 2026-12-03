@@ -24,7 +24,7 @@ export const DemoBanner: React.FC<DemoBannerProps> = ({ demoMode, health }) => {
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span>
             {demoMode
-              ? "Ambiente de demonstração — pontos de coleta fictícios. Os módulos de negócio serão conectados nas Fases 1–5."
+              ? "Modo demonstração parcial (Fases 4–5 simuladas) — Busca pública e mapa conectados à API real."
               : "Plataforma conectada ao servidor sem dados demonstrativos."}
           </span>
         </div>

@@ -119,6 +119,7 @@ class CollectionPointModel(Base):
         nullable=True,
     )
     opening_hours: Mapped[str] = mapped_column(String(200), nullable=False)
+    weekly_hours: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     receiving_cost: Mapped[str] = mapped_column(
         RECEIVING_COST_ENUM,
         nullable=False,

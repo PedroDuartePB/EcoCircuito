@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,6 +29,7 @@ from app.modules.capacity.domain.entities import (
     validate_capacity_values,
     validate_coordinates,
     validate_overcapacity_reason,
+    validate_point_info_inputs,
     validate_unit_compatibility,
 )
 from app.modules.capacity.domain.errors import (
@@ -36,7 +38,10 @@ from app.modules.capacity.domain.errors import (
     CollectionPointNotFoundError,
     DuplicateManagerAssignmentError,
     InvalidCapacityError,
+    InvalidCoordinatesError,
+    InvalidOpeningHoursError,
     InvalidPointRequestError,
+    LocationConsistencyConfirmationRequiredError,
     ManagerAssignmentError,
     MaterialNotFoundError,
     PointRequestAlreadyDecidedError,
@@ -44,6 +49,12 @@ from app.modules.capacity.domain.errors import (
 )
 from app.modules.capacity.infrastructure.repositories import SqlAlchemyCapacityRepository
 from app.shared.domain.auth import AuthenticatedUser, UserRole, UserSummary
+from app.shared.domain.geo_consistency import detect_geo_address_inconsistency, normalize_geo_text
+from app.shared.domain.opening_hours import (
+    format_weekly_hours_summary,
+    is_all_not_informed,
+    validate_and_normalize_weekly_hours,
+)
 
 logger = logging.getLogger("ecocircuito.capacity")
 
@@ -513,6 +524,209 @@ class CapacityService:
                 payload_json={
                     "point_id": str(updated.id),
                     "publication_status": updated.publication_status.value,
+                },
+                occurred_at=now,
+            )
+            db.commit()
+        return updated
+
+    def update_admin_point_location(
+        self,
+        *,
+        actor: AuthenticatedUser,
+        point_id: UUID,
+        latitude: float | None,
+        longitude: float | None,
+        confirm_location: bool,
+    ) -> CollectionPoint:
+        if actor.role != UserRole.ADMIN:
+            raise CapacityOwnershipError("Operação restrita a administradores.")
+        if not confirm_location:
+            raise InvalidCoordinatesError(
+                "Confirme explicitamente as coordenadas geográficas antes de salvar."
+            )
+        coords = validate_coordinates(latitude, longitude)
+        now = datetime.now(UTC)
+        lat_val = coords[0] if coords is not None else None
+        lon_val = coords[1] if coords is not None else None
+
+        with self._session_factory() as db:
+            repo = SqlAlchemyCapacityRepository(db)
+            updated = repo.update_point_location(
+                point_id=point_id,
+                latitude=lat_val,
+                longitude=lon_val,
+                now=now,
+            )
+            if updated is None:
+                raise CollectionPointNotFoundError("Ponto de coleta não encontrado.")
+            repo.append_outbox_event(
+                event_id=uuid4(),
+                event_type="CollectionPointLocationUpdated",
+                aggregate_type="CollectionPoint",
+                aggregate_id=updated.id,
+                payload_json={
+                    "point_id": str(updated.id),
+                    "has_coordinates": updated.latitude is not None,
+                },
+                occurred_at=now,
+            )
+            db.commit()
+        return updated
+
+    def update_admin_point_opening_hours(
+        self,
+        *,
+        actor: AuthenticatedUser,
+        point_id: UUID,
+        weekly_hours: dict[str, Any],
+        expected_updated_at: datetime | None = None,
+    ) -> CollectionPoint:
+        if actor.role != UserRole.ADMIN:
+            raise CapacityOwnershipError("Operação restrita a administradores.")
+
+        normalized = validate_and_normalize_weekly_hours(
+            weekly_hours,
+            error_factory=lambda msg: InvalidOpeningHoursError(msg),
+        )
+        persisted_weekly = None if is_all_not_informed(normalized) else normalized
+        opening_hours_summary = format_weekly_hours_summary(normalized)
+        now = datetime.now(UTC)
+
+        with self._session_factory() as db:
+            repo = SqlAlchemyCapacityRepository(db)
+            updated = repo.update_point_opening_hours(
+                point_id=point_id,
+                opening_hours=opening_hours_summary,
+                weekly_hours=persisted_weekly,
+                expected_updated_at=expected_updated_at,
+                now=now,
+            )
+            if updated is None:
+                raise CollectionPointNotFoundError("Ponto de coleta não encontrado.")
+            repo.append_outbox_event(
+                event_id=uuid4(),
+                event_type="CollectionPointOpeningHoursUpdated",
+                aggregate_type="CollectionPoint",
+                aggregate_id=updated.id,
+                payload_json={
+                    "point_id": str(updated.id),
+                    "actor_user_id": str(actor.id),
+                    "opening_hours": opening_hours_summary,
+                    "has_weekly_schedule": persisted_weekly is not None,
+                },
+                occurred_at=now,
+            )
+            db.commit()
+        return updated
+
+    def update_admin_point_info(
+        self,
+        *,
+        actor: AuthenticatedUser,
+        point_id: UUID,
+        name: str,
+        address: str,
+        neighborhood: str,
+        city: str,
+        state: str,
+        receiving_cost: ReceivingCost,
+        receiving_cost_details: str | None,
+        confirm_location_consistency: bool = False,
+        expected_updated_at: datetime | None = None,
+    ) -> CollectionPoint:
+        if actor.role != UserRole.ADMIN:
+            raise CapacityOwnershipError("Operação restrita a administradores.")
+
+        (
+            clean_name,
+            clean_address,
+            clean_neighborhood,
+            clean_city,
+            clean_state,
+            clean_cost,
+            clean_details,
+        ) = validate_point_info_inputs(
+            name=name,
+            address=address,
+            neighborhood=neighborhood,
+            city=city,
+            state=state,
+            receiving_cost=receiving_cost,
+            receiving_cost_details=receiving_cost_details,
+        )
+        now = datetime.now(UTC)
+
+        with self._session_factory() as db:
+            repo = SqlAlchemyCapacityRepository(db)
+            current = repo.get_point_by_id(point_id)
+            if current is None:
+                raise CollectionPointNotFoundError("Ponto de coleta não encontrado.")
+
+            address_changed = (
+                normalize_geo_text(current.address) != normalize_geo_text(clean_address)
+                or normalize_geo_text(current.neighborhood)
+                != normalize_geo_text(clean_neighborhood)
+                or normalize_geo_text(current.city) != normalize_geo_text(clean_city)
+                or current.state.strip().upper() != clean_state
+            )
+            has_coords = current.latitude is not None and current.longitude is not None
+            if has_coords and address_changed and not confirm_location_consistency:
+                raise LocationConsistencyConfirmationRequiredError(
+                    "Alteração de endereço, bairro, cidade ou UF em ponto com coordenadas "
+                    "exige confirmação administrativa explícita de consistência geográfica."
+                )
+
+            updated = repo.update_point_info(
+                point_id=point_id,
+                name=clean_name,
+                address=clean_address,
+                neighborhood=clean_neighborhood,
+                city=clean_city,
+                state=clean_state,
+                receiving_cost=clean_cost,
+                receiving_cost_details=clean_details,
+                expected_updated_at=expected_updated_at,
+                now=now,
+            )
+            if updated is None:
+                raise CollectionPointNotFoundError("Ponto de coleta não encontrado.")
+
+            changed_fields: list[str] = []
+            if current.name != updated.name:
+                changed_fields.append("name")
+            if current.address != updated.address:
+                changed_fields.append("address")
+            if current.neighborhood != updated.neighborhood:
+                changed_fields.append("neighborhood")
+            if current.city != updated.city:
+                changed_fields.append("city")
+            if current.state != updated.state:
+                changed_fields.append("state")
+            if current.receiving_cost != updated.receiving_cost:
+                changed_fields.append("receiving_cost")
+            if current.receiving_cost_details != updated.receiving_cost_details:
+                changed_fields.append("receiving_cost_details")
+
+            geo_warning = detect_geo_address_inconsistency(
+                city=updated.city,
+                state=updated.state,
+                latitude=updated.latitude,
+                longitude=updated.longitude,
+            )
+
+            repo.append_outbox_event(
+                event_id=uuid4(),
+                event_type="CollectionPointInfoUpdated",
+                aggregate_type="CollectionPoint",
+                aggregate_id=updated.id,
+                payload_json={
+                    "point_id": str(updated.id),
+                    "actor_user_id": str(actor.id),
+                    "changed_fields": changed_fields,
+                    "address_changed": address_changed,
+                    "has_coordinates": updated.latitude is not None,
+                    "geo_inconsistency_detected": geo_warning is not None,
                 },
                 occurred_at=now,
             )

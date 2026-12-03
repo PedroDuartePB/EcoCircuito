@@ -667,7 +667,7 @@ describe("Fase 2 — Gestão de Capacidade e Painéis Gestor/Admin", () => {
           )
         );
       }
-      if (url.endsWith("/admin/requests")) {
+      if (url.endsWith("/admin/requests") || url.endsWith("/admin/suggestions")) {
         return Promise.resolve(
           new Response(JSON.stringify([]), {
             status: 200,
@@ -812,6 +812,14 @@ describe("Fase 2 — Gestão de Capacidade e Painéis Gestor/Admin", () => {
       if (url.endsWith("/admin/requests")) {
         return Promise.resolve(
           new Response(JSON.stringify(requestsList), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      if (url.endsWith("/admin/suggestions")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           })

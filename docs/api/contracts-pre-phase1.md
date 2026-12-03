@@ -142,7 +142,8 @@
 
 | Ação / Recurso | `ANONYMOUS` | `CITIZEN` | `POINT_MANAGER` | `ADMIN` |
 | :--- | :---: | :---: | :---: | :---: |
-| Buscar pontos públicos / materiais / artigos educativos | Permitido | Permitido | Permitido | Permitido |
+| Buscar pontos públicos (`/points/search`, `/points/{id}`, `/materials`) | Permitido | Permitido | Permitido | Permitido |
+| Enviar sugestão pública de ponto (`POST /points/suggestions`) | Permitido (CSRF + rate limit) | Permitido (sem promover papel) | Permitido (sem vínculo gestor) | Permitido |
 | Consultar estatísticas públicas agregadas | Permitido | Permitido | Permitido | Permitido |
 | Registrar descarte anônimo (`link_to_account=false`) | Permitido | Permitido | Permitido (sem vínculo) | Permitido (sem vínculo) |
 | Consultar descarte por protocolo (`POST /disposals/lookup`) | Permitido | Permitido | Permitido | Permitido |
@@ -152,7 +153,7 @@
 | Ler histórico pessoal de outro cidadão | Negado (`401`) | Negado (`404` anti-IDOR) | Negado (`403/404`) | Negado (`403` por padrão) |
 | Excluir própria conta cidadão (`DELETE /api/v1/auth/me`) | Negado (`401`) | Permitido | Fluxo admin específico | Fluxo admin específico |
 | Atualizar capacidade/status de ponto (`PATCH /points/{id}/capacity`) | Negado (`401`) | Negado (`403`) | Somente pontos em `point_managers` (sem alterar `max_capacity` já configurado) | Permitido (auditado, respeitando limite rígido) |
-| Criar/verificar pontos, ajustar `max_capacity` (`/admin/points/{id}/capacity-limit`) ou decidir solicitações (`/admin/requests*`) | Negado (`401`) | Negado (`403`) | Negado (`403`) | Permitido (auditado) |
+| Criar/verificar pontos, ajustar `max_capacity` ou localização (`/admin/points/*`), moderar solicitações e sugestões (`/admin/requests*`, `/admin/suggestions*`) | Negado (`401`) | Negado (`403`) | Negado (`403`) | Permitido (auditado) |
 | Solicitar cadastro de novo ponto, vínculo ou alteração de `max_capacity` (`/manager/requests*`) | Negado (`401`) | Negado (`403`) | Somente próprias solicitações (`requester_user_id == sub`) | Negado (`403`) |
 | Visualizar números brutos internos de capacidade de um ponto | Negado | Negado | Somente próprios pontos | Permitido |
 
@@ -188,3 +189,17 @@
   - Em `CAPACITY_LIMIT_CHANGE`: aplica `proposed_max_capacity` no material alvo com atualização de `audit_note`, emissão de `MaxCapacityUpdated` e sem alteração automática de `publication_status`.
   - Retorna `404 REQUEST_NOT_FOUND` ou `409 REQUEST_ALREADY_DECIDED` / `MANAGER_ALREADY_ASSIGNED`.
 - `POST /api/v1/admin/requests/{request_id}/reject` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "review_note": "..." }` (`min_length=4`, `extra="forbid"`). Marca `REJECTED` com trava `FOR UPDATE` e emite `PointRequestRejected`.
+
+---
+
+## 7. Contratos Implementados — Busca Geoespacial Pública e Sugestões de Cidadãos (Fase 3)
+
+- `GET /api/v1/points/search` — **Público (sem login)**. Parâmetros: `lat`, `lon` (default Rio Tinto–PB `-6.81136, -35.07543`), `radius_km` (`1..100`, default `30`), `q`, `material_id`, `availability`, `only_available`, `only_free`, `page` (`>= 1`), `page_size` (`1..50`).
+  - Executa `ST_DWithin` e `ST_Distance` no PostGIS exclusivamente sobre pontos `VERIFIED` com `geo_position` válida, ordenados por `distance_meters ASC`.
+  - Nunca expõe volumes brutos ou dados de gestores.
+- `GET /api/v1/points/{point_id}` — **Público (sem login)**. Retorna detalhes públicos de um ponto `VERIFIED` (`404` para `DRAFT`/`SUSPENDED`), expondo `has_coordinates = false` e `latitude/longitude = null` quando ausentes.
+- `PATCH /api/v1/admin/points/{point_id}/location` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "latitude", "longitude", "confirm_location": true }` (`extra="forbid"`). Complementa ou corrige coordenadas geográficas após confirmação explícita.
+- `POST /api/v1/points/suggestions` — **Público (anônimo ou `CITIZEN`)** + `Origin` + `X-CSRF-Token` + Rate limit por IP (`429`). Grava em `location.point_suggestions` (`PENDING`), bloqueia duplicatas pendentes (`409 SUGGESTION_DUPLICATE_PENDING`) e nunca publica ou promove papel.
+- `GET /api/v1/admin/suggestions?status_filter=PENDING|APPROVED|REJECTED` — **Exclusivo `ADMIN`**. Lista sugestões com alertas automáticos de possível duplicidade (`potential_duplicates` via `ST_DWithin <= 500 m` e nome/endereço).
+- `POST /api/v1/admin/suggestions/{suggestion_id}/approve` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "action": "CREATE_DRAFT" | "LINK_EXISTING", "existing_point_id": null, "review_note": "..." }`. Cria ponto exclusivamente em `DRAFT` sem gestor ou vincula a existente.
+- `POST /api/v1/admin/suggestions/{suggestion_id}/reject` — **Exclusivo `ADMIN`** + `Origin` + `X-CSRF-Token`. Recebe `{ "review_note": "..." }` (`min_length=4`). Marca como `REJECTED` e grava outbox `PointSuggestionRejected`.

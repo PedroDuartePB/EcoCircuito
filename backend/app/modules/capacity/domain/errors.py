@@ -25,6 +25,18 @@ class InvalidCoordinatesError(CapacityDomainError):
     code = "INVALID_COORDINATES"
 
 
+class InvalidOpeningHoursError(CapacityDomainError):
+    code = "INVALID_OPENING_HOURS"
+
+
+class InvalidPointInfoError(CapacityDomainError):
+    code = "INVALID_POINT_INFO"
+
+
+class LocationConsistencyConfirmationRequiredError(CapacityDomainError):
+    code = "LOCATION_CONSISTENCY_CONFIRMATION_REQUIRED"
+
+
 class CollectionPointNotFoundError(CapacityDomainError):
     code = "POINT_NOT_FOUND"
 

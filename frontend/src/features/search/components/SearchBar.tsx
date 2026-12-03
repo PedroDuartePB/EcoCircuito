@@ -1,28 +1,45 @@
 import React, { useState } from "react";
 import { ChevronDown, MapPin, Search, X } from "lucide-react";
-import { type GeoCoordinates } from "../../../shared/types/domain";
-import { DEMO_MATERIAL_CATEGORIES } from "../../education/data/demoContent";
+import {
+  DEFAULT_REGION,
+  REGIONAL_PRESET_CENTERS,
+  type RegionalPresetCenter,
+  SEARCH_RADIUS_OPTIONS,
+} from "../../../shared/config/regionConfig";
+import {
+  type GeoCoordinates,
+  type MaterialCatalogItem,
+} from "../../../shared/types/domain";
 import { LocationPermissionModal } from "./LocationPermissionModal";
 
 interface SearchBarProps {
   locationQuery: string;
-  materialType: string;
+  materialId: string;
+  radiusKm: number;
+  materials: MaterialCatalogItem[];
   userCoords: GeoCoordinates | null;
-  onSearch: (filters: { locationQuery: string; materialType: string }) => void;
+  activeRegion: RegionalPresetCenter | null;
+  onSearch: (filters: { locationQuery: string; materialId: string; radiusKm: number }) => void;
+  onSelectRegionPreset: (preset: RegionalPresetCenter) => void;
   onLocateUser: (coords: GeoCoordinates) => void;
   onClearLocation: () => void;
 }
 
 export const SearchBar: React.FC<SearchBarProps> = ({
   locationQuery,
-  materialType,
+  materialId,
+  radiusKm,
+  materials,
   userCoords,
+  activeRegion,
   onSearch,
+  onSelectRegionPreset,
   onLocateUser,
   onClearLocation,
 }) => {
   const [draftQuery, setDraftQuery] = useState(locationQuery);
-  const [draftMaterial, setDraftMaterial] = useState(materialType);
+  const [draftMaterialId, setDraftMaterialId] = useState(materialId);
+  const [draftRadiusKm, setDraftRadiusKm] = useState(radiusKm);
   const [isPermModalOpen, setIsPermModalOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [geoFeedback, setGeoFeedback] = useState<string | null>(null);
@@ -32,12 +49,20 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   }, [locationQuery]);
 
   React.useEffect(() => {
-    setDraftMaterial(materialType);
-  }, [materialType]);
+    setDraftMaterialId(materialId);
+  }, [materialId]);
+
+  React.useEffect(() => {
+    setDraftRadiusKm(radiusKm);
+  }, [radiusKm]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSearch({ locationQuery: draftQuery, materialType: draftMaterial });
+    onSearch({
+      locationQuery: draftQuery,
+      materialId: draftMaterialId,
+      radiusKm: draftRadiusKm,
+    });
     const target = document.getElementById("pontos-de-coleta");
     if (target && typeof target.scrollIntoView === "function") {
       target.scrollIntoView({ behavior: "smooth" });
@@ -50,7 +75,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
 
     if (!navigator.geolocation) {
       setGeoFeedback(
-        "Geolocalização não é suportada pelo navegador. Utilize a busca manual por cidade ou bairro."
+        "Geolocalização não é suportada pelo navegador. A busca continua centrada em Rio Tinto–PB."
       );
       return;
     }
@@ -69,7 +94,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
       () => {
         setIsLocating(false);
         setGeoFeedback(
-          "Não foi possível obter a localização exata. A busca manual continua disponível."
+          "Permissão negada ou localização indisponível. Mantendo Rio Tinto–PB como referência inicial."
         );
       },
       { timeout: 8000, enableHighAccuracy: true }
@@ -82,8 +107,8 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         onSubmit={handleSubmit}
         className="bg-surface-card rounded-3xl p-4 sm:p-5 shadow-xl shadow-slate-900/5 border border-edge-subtle transition-all"
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5">
-          <div className="flex items-center px-4 py-3 bg-surface-subtle focus-within:ring-2 focus-within:ring-edge-brand rounded-2xl transition-all border border-edge-subtle">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mb-3.5">
+          <div className="md:col-span-5 flex items-center px-4 py-3 bg-surface-subtle focus-within:ring-2 focus-within:ring-edge-brand rounded-2xl transition-all border border-edge-subtle">
             <MapPin className="w-5 h-5 text-ink-accent shrink-0 mr-3" />
             <div className="w-full min-w-0">
               <label
@@ -99,15 +124,15 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                 onChange={(e) => setDraftQuery(e.target.value)}
                 placeholder={
                   userCoords
-                    ? "Opcional: filtrar por bairro"
-                    : "Ex: João Pessoa, Bancários..."
+                    ? "Opcional: filtrar por cidade ou nome"
+                    : "Ex: Rio Tinto, Mamanguape, Centro..."
                 }
                 className="w-full bg-transparent text-sm sm:text-base font-semibold text-ink-base placeholder:text-ink-subtle focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-center px-4 py-3 bg-surface-subtle focus-within:ring-2 focus-within:ring-edge-brand rounded-2xl transition-all border border-edge-subtle">
+          <div className="md:col-span-4 flex items-center px-4 py-3 bg-surface-subtle focus-within:ring-2 focus-within:ring-edge-brand rounded-2xl transition-all border border-edge-subtle">
             <div className="w-full min-w-0">
               <label
                 htmlFor="search-material"
@@ -118,14 +143,40 @@ export const SearchBar: React.FC<SearchBarProps> = ({
               <div className="relative">
                 <select
                   id="search-material"
-                  value={draftMaterial}
-                  onChange={(e) => setDraftMaterial(e.target.value)}
+                  value={draftMaterialId}
+                  onChange={(e) => setDraftMaterialId(e.target.value)}
                   className="w-full bg-transparent text-sm sm:text-base font-semibold text-ink-base focus:outline-none appearance-none pr-8 cursor-pointer"
                 >
                   <option value="all">Todos os resíduos eletrônicos</option>
-                  {DEMO_MATERIAL_CATEGORIES.map((cat) => (
-                    <option key={cat.id} value={cat.name}>
-                      {cat.name}
+                  {materials.map((mat) => (
+                    <option key={mat.id} value={mat.id}>
+                      {mat.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-ink-muted pointer-events-none absolute right-0 top-1/2 -translate-y-1/2" />
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-3 flex items-center px-4 py-3 bg-surface-subtle focus-within:ring-2 focus-within:ring-edge-brand rounded-2xl transition-all border border-edge-subtle">
+            <div className="w-full min-w-0">
+              <label
+                htmlFor="search-radius"
+                className="block text-[11px] font-bold text-ink-muted uppercase tracking-wider mb-0.5 whitespace-nowrap overflow-hidden text-ellipsis"
+              >
+                Raio (km)
+              </label>
+              <div className="relative">
+                <select
+                  id="search-radius"
+                  value={draftRadiusKm}
+                  onChange={(e) => setDraftRadiusKm(Number(e.target.value))}
+                  className="w-full bg-transparent text-sm sm:text-base font-semibold text-ink-base focus:outline-none appearance-none pr-8 cursor-pointer"
+                >
+                  {SEARCH_RADIUS_OPTIONS.map((km) => (
+                    <option key={km} value={km}>
+                      Até {km} km
                     </option>
                   ))}
                 </select>
@@ -144,7 +195,39 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </button>
       </form>
 
-      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-ink-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 px-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-ink-muted mr-1">
+          Região base:
+        </span>
+        {REGIONAL_PRESET_CENTERS.map((preset) => {
+          const isSelected = !userCoords && activeRegion?.id === preset.id;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setGeoFeedback(null);
+                onSelectRegionPreset(preset);
+              }}
+              aria-pressed={isSelected}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                isSelected
+                  ? "bg-action-primary text-action-primaryFg border-edge-brand"
+                  : "bg-surface-card text-ink-base border-edge-subtle hover:bg-surface-muted"
+              }`}
+            >
+              {preset.city}
+            </button>
+          );
+        })}
+        {!userCoords && activeRegion?.id === "joao-pessoa" && (
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold border bg-action-primary text-action-primaryFg border-edge-brand">
+            João Pessoa
+          </span>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-ink-muted">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -164,7 +247,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
                   setGeoFeedback(null);
                   onClearLocation();
                 }}
-                aria-label="Desativar ordenação por localização atual"
+                aria-label={`Desativar localização atual e voltar para ${DEFAULT_REGION.name}`}
                 className="rounded-full p-0.5"
               >
                 <X className="w-3 h-3" />
@@ -174,7 +257,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         </div>
 
         <span className="text-ink-subtle text-[11px]">
-          Busca imparcial com respeito à sua privacidade (LGPD).
+          Origem padrão: {DEFAULT_REGION.name} · Privacidade garantida (LGPD).
         </span>
       </div>
 

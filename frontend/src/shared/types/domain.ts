@@ -8,10 +8,34 @@ export type PublicCapacityStatus = "AVAILABLE" | "NEAR_LIMIT" | "FULL" | "NOT_IN
 
 export type ReceivingCostStatus = "FREE" | "PAID" | "NOT_INFORMED";
 
+export type WeekDayKey =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export type DayOpeningMode = "NOT_INFORMED" | "CLOSED" | "OPEN_24H" | "CUSTOM";
+
+export interface TimeInterval {
+  start: string;
+  end: string;
+}
+
+export interface DayOpeningSchedule {
+  mode: DayOpeningMode;
+  intervals: TimeInterval[];
+}
+
+export type WeeklyOpeningHours = Record<WeekDayKey, DayOpeningSchedule>;
+
 export interface OperatingHours {
   weekdays: string;
   saturday?: string;
   sunday?: string;
+  weeklyHours?: WeeklyOpeningHours | null;
 }
 
 export interface MaterialCapacityStatus {
@@ -26,8 +50,10 @@ export interface PublicCollectionPoint {
   neighborhood: string;
   city: string;
   state: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
+  hasCoordinates?: boolean;
+  distanceMeters?: number;
   distanceKm?: number;
   operatingHours: OperatingHours;
   acceptedMaterials: string[];
@@ -75,16 +101,114 @@ export interface EducationalArticle {
   iconType: "environment" | "health" | "circular";
 }
 
+export interface SearchCenterReference {
+  latitude: number;
+  longitude: number;
+  label: string;
+  isDefaultRegion: boolean;
+}
+
 export interface PointSearchFilters {
   locationQuery: string;
+  materialId?: string;
   materialType: string;
+  radiusKm?: number;
+  availability?: PublicCapacityStatus | "ALL";
   onlyAvailable: boolean;
   onlyFree: boolean;
+  page?: number;
+}
+
+export interface PublicSearchResultPage {
+  center: SearchCenterReference;
+  radiusKm: number;
+  total: number;
+  page: number;
+  pageSize: number;
+  items: PublicCollectionPoint[];
 }
 
 export interface GeoCoordinates {
   latitude: number;
   longitude: number;
+}
+
+export type SuggestionStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type SuggestionApprovalAction = "CREATE_DRAFT" | "LINK_EXISTING";
+
+export interface PublicPointSuggestionInput {
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  locationReference?: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  notes?: string;
+}
+
+export interface PublicSuggestionReceipt {
+  id: string;
+  status: SuggestionStatus;
+  proposed_name: string;
+  proposed_city: string;
+  proposed_state: string;
+  created_at: string;
+  message: string;
+}
+
+export interface DuplicatePointMatch {
+  point_id: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  publication_status: PublicationStatus;
+  distance_meters: number | null;
+}
+
+export interface AdminPointSuggestion {
+  id: string;
+  submitted_by_user_id: string | null;
+  proposed_name: string;
+  proposed_address: string;
+  proposed_neighborhood: string;
+  proposed_city: string;
+  proposed_state: string;
+  location_reference: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  notes: string | null;
+  status: SuggestionStatus;
+  linked_point_id: string | null;
+  linked_point_name: string | null;
+  admin_review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  potential_duplicates: DuplicatePointMatch[];
+}
+
+export interface AdminUpdatePointLocationInput {
+  pointId: string;
+  latitude: number | null;
+  longitude: number | null;
+  confirmLocation: boolean;
+}
+
+export interface AdminUpdatePointInfoInput {
+  pointId: string;
+  name: string;
+  address: string;
+  neighborhood: string;
+  city: string;
+  state: string;
+  receivingCost: ReceivingCostStatus;
+  receivingCostDetails: string | null;
+  confirmLocationConsistency: boolean;
+  expectedUpdatedAt?: string | null;
 }
 
 /** Contrato futuro Fase 4 (POST /api/v1/disposals) */
@@ -134,6 +258,7 @@ export interface ManagerPointSummary {
   city: string;
   state: string;
   opening_hours: string;
+  weekly_hours?: WeeklyOpeningHours | null;
   receiving_cost: ReceivingCostStatus;
   publication_status: PublicationStatus;
   capacity_status: PublicCapacityStatus;
@@ -201,6 +326,7 @@ export interface AdminPointOverview {
   latitude: number | null;
   longitude: number | null;
   opening_hours: string;
+  weekly_hours?: WeeklyOpeningHours | null;
   receiving_cost: ReceivingCostStatus;
   receiving_cost_details: string | null;
   publication_status: PublicationStatus;

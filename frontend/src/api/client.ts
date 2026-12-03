@@ -112,6 +112,7 @@ export class ApiClient {
         method,
         credentials,
         headers: requestHeaders,
+        cache: method === "GET" ? "no-store" : "default",
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: controller.signal,
       });

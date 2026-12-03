@@ -78,10 +78,14 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
 
     render(
       <SearchBar
-        locationQuery="João Pessoa"
-        materialType="all"
+        locationQuery="Rio Tinto"
+        materialId="all"
+        radiusKm={30}
+        materials={[]}
         userCoords={null}
+        activeRegion={null}
         onSearch={vi.fn()}
+        onSelectRegionPreset={vi.fn()}
         onLocateUser={onLocateUser}
         onClearLocation={vi.fn()}
       />
@@ -95,20 +99,63 @@ describe("Etapa 0.5 — Segurança, Privacidade e Acessibilidade", () => {
     expect(input.value).toBe("");
   });
 
-  it("busca manual em modo demonstração funciona sem GPS", async () => {
+  it("busca pública sempre consulta API real sem fallback silencioso para mocks mesmo com VITE_DATA_MODE=demo", async () => {
     vi.stubEnv("VITE_DATA_MODE", "demo");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          center: {
+            latitude: -6.81136,
+            longitude: -35.07543,
+            label: "Rio Tinto, PB",
+            is_default_region: true,
+          },
+          radius_km: 30,
+          total: 1,
+          page: 1,
+          page_size: 20,
+          items: [
+            {
+              id: "pt-rt-1",
+              name: "EcoPonto Centro Rio Tinto",
+              address: "Rua da Matriz, 100",
+              neighborhood: "Centro",
+              city: "Rio Tinto",
+              state: "PB",
+              latitude: -6.81136,
+              longitude: -35.07543,
+              has_coordinates: true,
+              distance_meters: 120.0,
+              distance_km: 0.12,
+              opening_hours: "08h-17h",
+              receiving_cost: "FREE",
+              receiving_cost_details: null,
+              capacity_status: "AVAILABLE",
+              accepted_materials: [],
+              verified: true,
+              verified_at: "2026-12-03T01:00:00Z",
+              updated_at: "2026-12-03T01:00:00Z",
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+
     const results = await searchCollectionPoints(
       {
-        locationQuery: "Bancários",
-        materialType: "Celulares e tablets",
+        locationQuery: "Rio Tinto",
+        materialType: "all",
+        radiusKm: 30,
         onlyAvailable: true,
         onlyFree: true,
       },
       null
     );
 
-    expect(results.length).toBeGreaterThan(0);
-    expect(results[0].neighborhood).toBe("Bancários");
+    expect(results).toHaveLength(1);
+    expect(results[0].city).toBe("Rio Tinto");
+    expect(results[0].demonstrationOnly).toBe(false);
   });
 
   it("modal fecha com Escape e preserva atributos de diálogo acessível", async () => {

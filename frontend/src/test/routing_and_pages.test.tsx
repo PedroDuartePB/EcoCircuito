@@ -147,6 +147,45 @@ function installApiMock(options: MockServerOptions = {}) {
       );
     }
 
+    if (url.endsWith("/materials")) {
+      return Promise.resolve(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    }
+
+    if (url.includes("/points/search")) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            center: {
+              latitude: -6.81136,
+              longitude: -35.07543,
+              label: "Rio Tinto, PB",
+              is_default_region: true,
+            },
+            radius_km: 30,
+            total: 0,
+            page: 1,
+            page_size: 20,
+            items: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    }
+
+    if (url.endsWith("/admin/suggestions")) {
+      return Promise.resolve(
+        new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    }
+
     if (url.endsWith("/auth/me")) {
       if (meErrorStatus) {
         return Promise.resolve(

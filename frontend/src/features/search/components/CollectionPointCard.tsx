@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { type PublicCollectionPoint } from "../../../shared/types/domain";
+import { formatCompactOperatingHours } from "../../../shared/utils/openingHours";
 
 interface CollectionPointCardProps {
   point: PublicCollectionPoint;
@@ -100,16 +101,20 @@ export const CollectionPointCard: React.FC<CollectionPointCardProps> = ({
           </p>
         </div>
 
-        {point.distanceKm !== undefined && (
+        {point.distanceKm !== undefined ? (
           <span className="shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold bg-surface-muted text-ink-base border border-edge-subtle">
             {point.distanceKm.toFixed(1).replace(".", ",")} km
           </span>
-        )}
+        ) : point.latitude === null || point.longitude === null ? (
+          <span className="shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-surface-muted text-ink-muted border border-edge-subtle">
+            Sem coordenadas
+          </span>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-1.5 text-xs text-ink-muted mb-3.5 font-medium">
         <Clock className="w-3.5 h-3.5 text-ink-subtle shrink-0" />
-        <span>{point.operatingHours.weekdays || "Horário não informado"}</span>
+        <span>{formatCompactOperatingHours(point.operatingHours)}</span>
       </div>
 
       <div className="flex flex-wrap gap-1.5 mb-4">

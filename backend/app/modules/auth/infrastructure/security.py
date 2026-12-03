@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import ipaddress
 import secrets
 import time
 from collections import defaultdict, deque
@@ -14,6 +13,7 @@ import jwt
 from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
 
+from app.core.auth import resolve_client_ip as resolve_client_ip
 from app.core.config import Settings
 from app.modules.auth.domain.errors import InvalidTokenError
 from app.modules.auth.domain.ports import AccessTokenClaims
@@ -143,40 +143,6 @@ class CsrfTokenManager:
         body = f"{nonce}.{issued_raw}"
         expected_sig = hmac.new(self._secret, body.encode("utf-8"), hashlib.sha256).hexdigest()
         return hmac.compare_digest(provided_sig, expected_sig)
-
-
-def resolve_client_ip(
-    *,
-    peer_ip: str | None,
-    x_forwarded_for: str | None,
-    trusted_proxy_cidrs: list[str],
-) -> str:
-    """Resolve IP do cliente confiando em X-Forwarded-For apenas de proxies confiáveis."""
-    base_ip = (peer_ip or "unknown").strip()
-    if not x_forwarded_for or not trusted_proxy_cidrs or base_ip == "unknown":
-        return base_ip
-
-    try:
-        peer_addr = ipaddress.ip_address(base_ip)
-    except ValueError:
-        return base_ip
-
-    trusted_nets = []
-    for raw_cidr in trusted_proxy_cidrs:
-        try:
-            trusted_nets.append(ipaddress.ip_network(raw_cidr, strict=False))
-        except ValueError:
-            continue
-
-    if not any(peer_addr in net for net in trusted_nets):
-        return base_ip
-
-    first_hop = x_forwarded_for.split(",", 1)[0].strip()
-    try:
-        ipaddress.ip_address(first_hop)
-        return first_hop
-    except ValueError:
-        return base_ip
 
 
 class InMemoryRateLimiter:

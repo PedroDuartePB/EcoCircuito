@@ -37,26 +37,65 @@ describe("App — Etapa 0.5 Integração Frontend + Alto Contraste WCAG", () => 
     document.documentElement.removeAttribute("data-contrast");
   });
 
-  it("renderiza página principal, preserva health check da Fase 0 e identifica modo demonstração", async () => {
+  it("renderiza página principal, preserva health check da Fase 0 e identifica modo demonstração parcial", async () => {
     vi.stubEnv("VITE_DATA_MODE", "demo");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          status: "ready",
-          database: "ok",
-          postgis_version: "3.4 USE_GEOS=1",
-          schemas: ["auth", "education", "geo", "location", "registry", "shared"],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
-    );
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.endsWith("/health/ready")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              status: "ready",
+              database: "ok",
+              postgis_version: "3.4 USE_GEOS=1",
+              schemas: ["auth", "education", "geo", "location", "registry", "shared"],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+      }
+      if (url.endsWith("/materials")) {
+        return Promise.resolve(
+          new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+      }
+      if (url.includes("/points/search")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              center: {
+                latitude: -6.81136,
+                longitude: -35.07543,
+                label: "Rio Tinto, PB",
+                is_default_region: true,
+              },
+              radius_km: 30,
+              total: 0,
+              page: 1,
+              page_size: 20,
+              items: [],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          )
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ error: { code: "HTTP_401", message: "Não autenticado" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        })
+      );
+    });
 
     render(<App />);
 
     expect(screen.getByRole("link", { name: /ir para o conteúdo principal/i })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(
-      screen.getByText(/Ambiente de demonstração — pontos de coleta fictícios/i)
+      screen.getByText(/Modo demonstração parcial \(Fases 4–5 simuladas\) — Busca pública e mapa conectados à API real\./i)
     ).toBeInTheDocument();
 
     await waitFor(() => {

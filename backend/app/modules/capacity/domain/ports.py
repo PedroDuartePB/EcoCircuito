@@ -69,6 +69,40 @@ class CapacityRepository(Protocol):
         now: datetime,
     ) -> CollectionPoint | None: ...
 
+    def update_point_location(
+        self,
+        *,
+        point_id: UUID,
+        latitude: float | None,
+        longitude: float | None,
+        now: datetime,
+    ) -> CollectionPoint | None: ...
+
+    def update_point_opening_hours(
+        self,
+        *,
+        point_id: UUID,
+        opening_hours: str,
+        weekly_hours: dict[str, Any] | None,
+        expected_updated_at: datetime | None,
+        now: datetime,
+    ) -> CollectionPoint | None: ...
+
+    def update_point_info(
+        self,
+        *,
+        point_id: UUID,
+        name: str,
+        address: str,
+        neighborhood: str,
+        city: str,
+        state: str,
+        receiving_cost: ReceivingCost,
+        receiving_cost_details: str | None,
+        expected_updated_at: datetime | None,
+        now: datetime,
+    ) -> CollectionPoint | None: ...
+
     def is_manager_assigned(self, *, point_id: UUID, user_id: UUID) -> bool: ...
 
     def assign_manager(

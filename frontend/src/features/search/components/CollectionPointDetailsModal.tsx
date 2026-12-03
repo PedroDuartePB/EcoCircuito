@@ -16,6 +16,11 @@ import {
 } from "lucide-react";
 import { AccessibleModal } from "../../../shared/accessibility/AccessibleModal";
 import { type PublicCollectionPoint } from "../../../shared/types/domain";
+import {
+  formatCompactOperatingHours,
+  getWeeklyDayRows,
+  HOLIDAY_VARIATION_NOTICE,
+} from "../../../shared/utils/openingHours";
 
 interface CollectionPointDetailsModalProps {
   point: PublicCollectionPoint | null;
@@ -30,9 +35,17 @@ export const CollectionPointDetailsModal: React.FC<CollectionPointDetailsModalPr
 }) => {
   if (!point) return null;
 
-  const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-    `${point.latitude},${point.longitude}`
-  )}`;
+  const hasValidCoordinates =
+    point.latitude !== null &&
+    point.longitude !== null &&
+    Number.isFinite(point.latitude) &&
+    Number.isFinite(point.longitude);
+
+  const directionsUrl = hasValidCoordinates
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+        `${point.latitude},${point.longitude}`
+      )}`
+    : null;
 
   const formattedUpdated = point.updatedAt
     ? point.updatedAt.split("-").reverse().join("/")
@@ -44,6 +57,9 @@ export const CollectionPointDetailsModal: React.FC<CollectionPointDetailsModalPr
       : point.receivingCost === "PAID"
       ? point.costDescription || "Sujeito a cobrança (consultar condições)"
       : "Não informado";
+
+  const weeklyRows = getWeeklyDayRows(point.operatingHours.weeklyHours);
+  const compactHoursLabel = formatCompactOperatingHours(point.operatingHours);
 
   return (
     <AccessibleModal isOpen={Boolean(point)} onClose={onClose} titleId="point-details-title">
@@ -73,7 +89,7 @@ export const CollectionPointDetailsModal: React.FC<CollectionPointDetailsModalPr
           )}
           {point.distanceKm !== undefined && (
             <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-surface-muted text-ink-base border border-edge-subtle">
-              A {point.distanceKm.toFixed(1).replace(".", ",")} km de você
+              A {point.distanceKm.toFixed(1).replace(".", ",")} km (linha reta)
             </span>
           )}
         </div>
@@ -129,18 +145,28 @@ export const CollectionPointDetailsModal: React.FC<CollectionPointDetailsModalPr
             </span>
             <div className="flex items-start gap-2 text-ink-base">
               <Clock className="w-4 h-4 text-ink-accent shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">
-                  {point.operatingHours.weekdays || "Não informado"}
-                </p>
-                {point.operatingHours.saturday && (
-                  <p className="text-ink-muted">{point.operatingHours.saturday}</p>
-                )}
-                {point.operatingHours.sunday ? (
-                  <p className="text-ink-muted">{point.operatingHours.sunday}</p>
+              <div className="w-full space-y-1">
+                {weeklyRows ? (
+                  <ul className="space-y-1 text-xs sm:text-sm" aria-label="Horários por dia da semana">
+                    {weeklyRows.map((row) => (
+                      <li key={row.day} className="flex items-baseline justify-between gap-3">
+                        <span className="font-semibold text-ink-base">{row.label}</span>
+                        <span className="text-ink-muted text-right">{row.text}</span>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
-                  <p className="text-ink-muted text-xs">Domingos e feriados: Não informado</p>
+                  <>
+                    <p className="font-semibold">{compactHoursLabel}</p>
+                    {point.operatingHours.saturday && (
+                      <p className="text-ink-muted">{point.operatingHours.saturday}</p>
+                    )}
+                    {point.operatingHours.sunday && (
+                      <p className="text-ink-muted">{point.operatingHours.sunday}</p>
+                    )}
+                  </>
                 )}
+                <p className="text-ink-muted text-xs pt-0.5">{HOLIDAY_VARIATION_NOTICE}</p>
               </div>
             </div>
           </div>
@@ -243,16 +269,23 @@ export const CollectionPointDetailsModal: React.FC<CollectionPointDetailsModalPr
       )}
 
       <div className="pt-4 border-t border-edge-subtle flex flex-col sm:flex-row gap-3">
-        <a
-          href={directionsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 py-3 px-4 bg-action-primary hover:bg-action-primaryHover text-action-primaryFg font-bold text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2"
-        >
-          <Navigation className="w-4 h-4" />
-          <span>Ver rota no mapa (GPS externo)</span>
-          <ExternalLink className="w-3.5 h-3.5 opacity-80" />
-        </a>
+        {directionsUrl ? (
+          <a
+            href={directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex-1 py-3 px-4 bg-action-primary hover:bg-action-primaryHover text-action-primaryFg font-bold text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2"
+          >
+            <Navigation className="w-4 h-4" />
+            <span>Ver rota no mapa (GPS externo)</span>
+            <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+          </a>
+        ) : (
+          <span className="flex-1 py-3 px-4 bg-surface-muted text-ink-muted border border-edge-subtle font-semibold text-xs rounded-xl flex items-center justify-center gap-2">
+            <MapPin className="w-4 h-4" />
+            <span>Coordenadas geográficas ainda não confirmadas para rota externa.</span>
+          </span>
+        )}
 
         {onOpenDisposalForPoint && (
           <button

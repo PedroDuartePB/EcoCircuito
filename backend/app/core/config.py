@@ -60,6 +60,8 @@ class Settings(BaseSettings):
     auth_rate_limit_register_max: int = Field(default=5, ge=1, le=200)
     auth_rate_limit_refresh_max: int = Field(default=20, ge=1, le=500)
     auth_rate_limit_delete_max: int = Field(default=5, ge=1, le=100)
+    search_rate_limit_window_seconds: int = Field(default=300, ge=10, le=3600)
+    search_rate_limit_suggestion_max: int = Field(default=5, ge=1, le=200)
 
     @field_validator("allowed_origins", "trusted_proxy_cidrs", mode="before")
     @classmethod

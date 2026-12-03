@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 from collections.abc import Callable
 from typing import Protocol
 from urllib.parse import urlsplit
@@ -95,6 +96,97 @@ def require_roles(*allowed_roles: UserRole) -> Callable[[AuthenticatedUser], Aut
         return current_user
 
     return _checker
+
+
+class RateLimiterProtocol(Protocol):
+    """Contrato para rate limiting em memória compartilhado entre módulos."""
+
+    def check_and_record(
+        self,
+        *,
+        bucket_key: str,
+        limit: int,
+        window_seconds: int,
+    ) -> tuple[bool, int]: ...
+
+
+def resolve_client_ip(
+    *,
+    peer_ip: str | None,
+    x_forwarded_for: str | None,
+    trusted_proxy_cidrs: list[str],
+) -> str:
+    """Resolve IP do cliente confiando em X-Forwarded-For apenas de proxies confiáveis."""
+    base_ip = (peer_ip or "unknown").strip()
+    if not x_forwarded_for or not trusted_proxy_cidrs or base_ip == "unknown":
+        return base_ip
+
+    try:
+        peer_addr = ipaddress.ip_address(base_ip)
+    except ValueError:
+        return base_ip
+
+    trusted_nets = []
+    for raw_cidr in trusted_proxy_cidrs:
+        try:
+            trusted_nets.append(ipaddress.ip_network(raw_cidr, strict=False))
+        except ValueError:
+            continue
+
+    if not any(peer_addr in net for net in trusted_nets):
+        return base_ip
+
+    first_hop = x_forwarded_for.split(",", 1)[0].strip()
+    try:
+        ipaddress.ip_address(first_hop)
+        return first_hop
+    except ValueError:
+        return base_ip
+
+
+def enforce_rate_limit(
+    bucket: str,
+    limit_attr: str,
+    window_attr: str = "auth_rate_limit_window_seconds",
+) -> Callable[[Request], None]:
+    """Cria dependência de rate limit usando IP confiável e janela configurável."""
+
+    def _dependency(request: Request) -> None:
+        settings = request.app.state.settings
+        limiter: RateLimiterProtocol = request.app.state.rate_limiter
+        client_ip = resolve_client_ip(
+            peer_ip=request.client.host if request.client else None,
+            x_forwarded_for=request.headers.get("x-forwarded-for"),
+            trusted_proxy_cidrs=settings.trusted_proxy_cidrs,
+        )
+        max_requests = int(getattr(settings, limit_attr))
+        window_seconds = int(getattr(settings, window_attr))
+        allowed, retry_after = limiter.check_and_record(
+            bucket_key=f"{bucket}:ip:{client_ip}",
+            limit=max_requests,
+            window_seconds=window_seconds,
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Muitas tentativas em sequência. Aguarde alguns instantes.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    return _dependency
+
+
+def get_optional_current_user(request: Request) -> AuthenticatedUser | None:
+    """Resolve usuário autenticado quando presente, retornando None para visitantes."""
+    settings = request.app.state.settings
+    authenticator: TokenAuthenticator = request.app.state.auth_service
+    access_token = request.cookies.get(settings.access_cookie_name)
+    if not access_token:
+        return None
+    try:
+        return authenticator.authenticate_access_token(access_token=access_token)
+    except AuthDomainError:
+        return None
 
 
 require_citizen = require_roles(UserRole.CITIZEN)

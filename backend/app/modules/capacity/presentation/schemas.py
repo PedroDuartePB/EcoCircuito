@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -27,6 +28,7 @@ from app.modules.capacity.domain.entities import (
     ReceivingCost,
 )
 from app.shared.domain.auth import UserSummary
+from app.shared.domain.opening_hours import DayOpeningMode
 
 
 class StrictCapacityRequest(BaseModel):
@@ -97,6 +99,7 @@ class PublicPointAvailabilityResponse(BaseModel):
     city: str
     state: str
     opening_hours: str
+    weekly_hours: dict[str, Any] | None = None
     receiving_cost: ReceivingCost
     verified: bool
     capacity_status: CapacityStatus
@@ -112,6 +115,7 @@ class PublicPointAvailabilityResponse(BaseModel):
             city=item.point.city,
             state=item.point.state,
             opening_hours=item.point.opening_hours,
+            weekly_hours=item.point.weekly_hours,
             receiving_cost=item.point.receiving_cost,
             verified=item.point.publication_status == PublicationStatus.VERIFIED,
             capacity_status=item.capacity_status,
@@ -135,6 +139,7 @@ class ManagerPointSummaryResponse(BaseModel):
     city: str
     state: str
     opening_hours: str
+    weekly_hours: dict[str, Any] | None = None
     receiving_cost: ReceivingCost
     publication_status: PublicationStatus
     capacity_status: CapacityStatus
@@ -152,6 +157,7 @@ class ManagerPointSummaryResponse(BaseModel):
             city=item.point.city,
             state=item.point.state,
             opening_hours=item.point.opening_hours,
+            weekly_hours=item.point.weekly_hours,
             receiving_cost=item.point.receiving_cost,
             publication_status=item.point.publication_status,
             capacity_status=item.capacity_status,
@@ -292,6 +298,7 @@ class AdminPointResponse(BaseModel):
     latitude: float | None
     longitude: float | None
     opening_hours: str
+    weekly_hours: dict[str, Any] | None = None
     receiving_cost: ReceivingCost
     receiving_cost_details: str | None
     publication_status: PublicationStatus
@@ -320,6 +327,7 @@ class AdminPointResponse(BaseModel):
             latitude=point.latitude,
             longitude=point.longitude,
             opening_hours=point.opening_hours,
+            weekly_hours=point.weekly_hours,
             receiving_cost=point.receiving_cost,
             receiving_cost_details=point.receiving_cost_details,
             publication_status=point.publication_status,
@@ -371,6 +379,49 @@ class AdminUpdateMaxCapacityPayload(StrictCapacityRequest):
     new_max_capacity: Decimal
     expected_version: int = Field(ge=1)
     reason: str = Field(min_length=10, max_length=500)
+
+
+class AdminUpdatePointLocationPayload(StrictCapacityRequest):
+    latitude: float | None = Field(default=None)
+    longitude: float | None = Field(default=None)
+    confirm_location: bool = Field(default=False)
+
+
+class TimeIntervalPayload(StrictCapacityRequest):
+    start: str = Field(min_length=5, max_length=5)
+    end: str = Field(min_length=5, max_length=5)
+
+
+class DayOpeningSchedulePayload(StrictCapacityRequest):
+    mode: DayOpeningMode
+    intervals: list[TimeIntervalPayload] = Field(default_factory=list, max_length=2)
+
+
+class WeeklyOpeningHoursPayload(StrictCapacityRequest):
+    monday: DayOpeningSchedulePayload
+    tuesday: DayOpeningSchedulePayload
+    wednesday: DayOpeningSchedulePayload
+    thursday: DayOpeningSchedulePayload
+    friday: DayOpeningSchedulePayload
+    saturday: DayOpeningSchedulePayload
+    sunday: DayOpeningSchedulePayload
+
+
+class AdminUpdatePointOpeningHoursPayload(StrictCapacityRequest):
+    weekly_hours: WeeklyOpeningHoursPayload
+    expected_updated_at: datetime | None = None
+
+
+class AdminUpdatePointInfoPayload(StrictCapacityRequest):
+    name: str = Field(min_length=2, max_length=160)
+    address: str = Field(min_length=4, max_length=280)
+    neighborhood: str = Field(min_length=2, max_length=120)
+    city: str = Field(min_length=2, max_length=120)
+    state: str = Field(min_length=2, max_length=60)
+    receiving_cost: ReceivingCost
+    receiving_cost_details: str | None = Field(default=None, max_length=240)
+    confirm_location_consistency: bool = False
+    expected_updated_at: datetime | None = None
 
 
 class AdminApproveRequestPayload(StrictCapacityRequest):

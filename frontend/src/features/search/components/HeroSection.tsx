@@ -1,23 +1,35 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { HeroIllustration } from "../../../shared/components/HeroIllustration";
-import { type GeoCoordinates } from "../../../shared/types/domain";
+import { type RegionalPresetCenter } from "../../../shared/config/regionConfig";
+import {
+  type GeoCoordinates,
+  type MaterialCatalogItem,
+} from "../../../shared/types/domain";
 import { SearchBar } from "./SearchBar";
 
 interface HeroSectionProps {
   locationQuery: string;
-  materialType: string;
+  materialId: string;
+  radiusKm: number;
+  materials: MaterialCatalogItem[];
   userCoords: GeoCoordinates | null;
-  onSearch: (filters: { locationQuery: string; materialType: string }) => void;
+  activeRegion: RegionalPresetCenter | null;
+  onSearch: (filters: { locationQuery: string; materialId: string; radiusKm: number }) => void;
+  onSelectRegionPreset: (preset: RegionalPresetCenter) => void;
   onLocateUser: (coords: GeoCoordinates) => void;
   onClearLocation: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   locationQuery,
-  materialType,
+  materialId,
+  radiusKm,
+  materials,
   userCoords,
+  activeRegion,
   onSearch,
+  onSelectRegionPreset,
   onLocateUser,
   onClearLocation,
 }) => {
@@ -32,7 +44,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             <div className="lg:col-span-7 flex flex-col items-start">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-card text-ink-accent text-xs font-bold uppercase tracking-wider mb-5 shadow-sm border border-edge-brand">
                 <span className="w-2 h-2 rounded-full bg-action-primary animate-pulse" />
-                <span>Descarte responsável e seguro</span>
+                <span>Rio Tinto e Litoral Norte da Paraíba</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-[50px] font-extrabold text-ink-heading leading-[1.12] tracking-tight mb-5">
@@ -40,8 +52,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </h1>
 
               <p className="text-base sm:text-lg text-ink-muted leading-relaxed mb-6 max-w-xl font-normal">
-                Seu eletrônico pode ter um novo destino. Encontre pontos de coleta perto de você e
-                transforme pequenos gestos em grandes mudanças.
+                Encontre pontos de coleta verificados em Rio Tinto–PB e municípios próximos por
+                distância real, materiais aceitos e disponibilidade atualizada.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 sm:gap-6 text-xs sm:text-sm font-semibold text-ink-base mb-8">
@@ -68,9 +80,13 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               <div className="w-full">
                 <SearchBar
                   locationQuery={locationQuery}
-                  materialType={materialType}
+                  materialId={materialId}
+                  radiusKm={radiusKm}
+                  materials={materials}
                   userCoords={userCoords}
+                  activeRegion={activeRegion}
                   onSearch={onSearch}
+                  onSelectRegionPreset={onSelectRegionPreset}
                   onLocateUser={onLocateUser}
                   onClearLocation={onClearLocation}
                 />

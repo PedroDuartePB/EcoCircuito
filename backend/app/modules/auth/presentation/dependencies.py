@@ -5,6 +5,7 @@ from typing import Protocol
 
 from fastapi import Depends, HTTPException, Request, Response, status
 
+from app.core.auth import enforce_rate_limit as enforce_rate_limit
 from app.core.auth import verify_origin_and_csrf as verify_origin_and_csrf
 from app.core.config import Settings
 from app.modules.auth.application.use_cases import AuthService
@@ -12,7 +13,6 @@ from app.modules.auth.domain.errors import AccountDisabledError, AuthDomainError
 from app.modules.auth.infrastructure.security import (
     CsrfTokenManager,
     InMemoryRateLimiter,
-    resolve_client_ip,
 )
 from app.shared.domain.auth import AuthenticatedUser, UserRole
 
@@ -42,33 +42,6 @@ def get_csrf_manager(request: Request) -> CsrfTokenManager:
 def get_rate_limiter(request: Request) -> InMemoryRateLimiter:
     limiter: InMemoryRateLimiter = request.app.state.rate_limiter
     return limiter
-
-
-def enforce_rate_limit(bucket: str, limit_attr: str) -> Callable[[Request], None]:
-    """Cria dependência de rate limit usando IP confiável e janela configurável."""
-
-    def _dependency(request: Request) -> None:
-        settings = get_auth_settings(request)
-        limiter = get_rate_limiter(request)
-        client_ip = resolve_client_ip(
-            peer_ip=request.client.host if request.client else None,
-            x_forwarded_for=request.headers.get("x-forwarded-for"),
-            trusted_proxy_cidrs=settings.trusted_proxy_cidrs,
-        )
-        max_requests = int(getattr(settings, limit_attr))
-        allowed, retry_after = limiter.check_and_record(
-            bucket_key=f"{bucket}:ip:{client_ip}",
-            limit=max_requests,
-            window_seconds=settings.auth_rate_limit_window_seconds,
-        )
-        if not allowed:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Muitas tentativas em sequência. Aguarde alguns instantes.",
-                headers={"Retry-After": str(retry_after)},
-            )
-
-    return _dependency
 
 
 def get_current_user(request: Request) -> AuthenticatedUser:

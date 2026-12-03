@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { ApiError } from "../../../api/client";
+import { DEFAULT_REGION } from "../../../shared/config/regionConfig";
 import {
   type ManagerDirectoryPoint,
   type ManagerPointRequest,
@@ -66,8 +67,8 @@ export const ManagerRequestsSection: React.FC<ManagerRequestsSectionProps> = ({
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
-  const [city, setCity] = useState("João Pessoa");
-  const [stateCode, setStateCode] = useState("PB");
+  const [city, setCity] = useState<string>(DEFAULT_REGION.city);
+  const [stateCode, setStateCode] = useState<string>(DEFAULT_REGION.state);
   const [openingHours, setOpeningHours] = useState("Seg a Sex, 08h às 17h");
   const [receivingCost, setReceivingCost] = useState<ReceivingCostStatus>("NOT_INFORMED");
   const [receivingCostDetails, setReceivingCostDetails] = useState("");

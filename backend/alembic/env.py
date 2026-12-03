@@ -10,6 +10,7 @@ from alembic import context
 from app.core.database import Base
 from app.modules.auth.infrastructure import models as _auth_models  # noqa: F401
 from app.modules.capacity.infrastructure import models as _capacity_models  # noqa: F401
+from app.modules.search.infrastructure import models as _search_models  # noqa: F401
 
 config = context.config
 

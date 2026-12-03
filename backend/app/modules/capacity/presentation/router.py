@@ -20,6 +20,9 @@ from app.modules.capacity.presentation.schemas import (
     AdminPointResponse,
     AdminRejectRequestPayload,
     AdminUpdateMaxCapacityPayload,
+    AdminUpdatePointInfoPayload,
+    AdminUpdatePointLocationPayload,
+    AdminUpdatePointOpeningHoursPayload,
     AdminVerificationRequest,
     AssignedManagerResponse,
     ManagerCapacityLimitRequestPayload,
@@ -179,6 +182,77 @@ def verify_admin_point(
         actor=current_user,
         point_id=point_id,
         publication_status=payload.publication_status,
+    )
+    return AdminPointResponse.from_point(updated)
+
+
+@router.patch(
+    "/admin/points/{point_id}/location",
+    response_model=AdminPointResponse,
+    dependencies=[Depends(verify_origin_and_csrf)],
+)
+def update_admin_point_location(
+    point_id: UUID,
+    payload: AdminUpdatePointLocationPayload,
+    current_user: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+    service: CapacityService = Depends(get_capacity_service),  # noqa: B008
+) -> AdminPointResponse:
+    """Complementa ou corrige coordenadas geográficas de ponto (restrito a ADMIN)."""
+    updated = service.update_admin_point_location(
+        actor=current_user,
+        point_id=point_id,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        confirm_location=payload.confirm_location,
+    )
+    return AdminPointResponse.from_point(updated)
+
+
+@router.patch(
+    "/admin/points/{point_id}/opening-hours",
+    response_model=AdminPointResponse,
+    dependencies=[Depends(verify_origin_and_csrf)],
+)
+def update_admin_point_opening_hours(
+    point_id: UUID,
+    payload: AdminUpdatePointOpeningHoursPayload,
+    current_user: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+    service: CapacityService = Depends(get_capacity_service),  # noqa: B008
+) -> AdminPointResponse:
+    """Atualiza os horários semanais de funcionamento de um ponto (restrito a ADMIN)."""
+    updated = service.update_admin_point_opening_hours(
+        actor=current_user,
+        point_id=point_id,
+        weekly_hours=payload.weekly_hours.model_dump(mode="json"),
+        expected_updated_at=payload.expected_updated_at,
+    )
+    return AdminPointResponse.from_point(updated)
+
+
+@router.patch(
+    "/admin/points/{point_id}/info",
+    response_model=AdminPointResponse,
+    dependencies=[Depends(verify_origin_and_csrf)],
+)
+def update_admin_point_info(
+    point_id: UUID,
+    payload: AdminUpdatePointInfoPayload,
+    current_user: AuthenticatedUser = Depends(require_admin),  # noqa: B008
+    service: CapacityService = Depends(get_capacity_service),  # noqa: B008
+) -> AdminPointResponse:
+    """Atualiza metadados cadastrais públicos de um ponto (restrito a ADMIN)."""
+    updated = service.update_admin_point_info(
+        actor=current_user,
+        point_id=point_id,
+        name=payload.name,
+        address=payload.address,
+        neighborhood=payload.neighborhood,
+        city=payload.city,
+        state=payload.state,
+        receiving_cost=payload.receiving_cost,
+        receiving_cost_details=payload.receiving_cost_details,
+        confirm_location_consistency=payload.confirm_location_consistency,
+        expected_updated_at=payload.expected_updated_at,
     )
     return AdminPointResponse.from_point(updated)
 

@@ -59,6 +59,7 @@ def _collection_point_columns() -> tuple[Any, ...]:
         func.ST_Y(sa_cast(CollectionPointModel.geo_position, Geometry)).label("latitude"),
         func.ST_X(sa_cast(CollectionPointModel.geo_position, Geometry)).label("longitude"),
         CollectionPointModel.opening_hours,
+        CollectionPointModel.weekly_hours,
         CollectionPointModel.receiving_cost,
         CollectionPointModel.receiving_cost_details,
         CollectionPointModel.publication_status,
@@ -80,6 +81,7 @@ def _row_to_collection_point(row: Any) -> CollectionPoint:
         latitude=float(row.latitude) if row.latitude is not None else None,
         longitude=float(row.longitude) if row.longitude is not None else None,
         opening_hours=row.opening_hours,
+        weekly_hours=row.weekly_hours,
         receiving_cost=ReceivingCost(row.receiving_cost),
         receiving_cost_details=row.receiving_cost_details,
         publication_status=PublicationStatus(row.publication_status),
@@ -303,6 +305,99 @@ class SqlAlchemyCapacityRepository:
         model.publication_status = publication_status.value
         model.verified_at = verified_at
         model.verified_by = verified_by
+        model.updated_at = now
+        self._session.flush()
+        return self.get_point_by_id(point_id)
+
+    def update_point_location(
+        self,
+        *,
+        point_id: UUID,
+        latitude: float | None,
+        longitude: float | None,
+        now: datetime,
+    ) -> CollectionPoint | None:
+        model = self._session.execute(
+            select(CollectionPointModel)
+            .where(CollectionPointModel.id == point_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if model is None:
+            return None
+
+        model.geo_position = (
+            None
+            if latitude is None or longitude is None
+            else func.ST_SetSRID(func.ST_MakePoint(longitude, latitude), 4326)
+        )
+        model.updated_at = now
+        self._session.flush()
+        return self.get_point_by_id(point_id)
+
+    def update_point_opening_hours(
+        self,
+        *,
+        point_id: UUID,
+        opening_hours: str,
+        weekly_hours: dict[str, Any] | None,
+        expected_updated_at: datetime | None,
+        now: datetime,
+    ) -> CollectionPoint | None:
+        model = self._session.execute(
+            select(CollectionPointModel)
+            .where(CollectionPointModel.id == point_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if model is None:
+            return None
+
+        if expected_updated_at is not None and model.updated_at != expected_updated_at:
+            raise CapacityConflictError(
+                "Os dados deste ponto foram alterados por outro administrador. "
+                "Recarregue o painel antes de salvar novamente."
+            )
+
+        model.opening_hours = opening_hours
+        model.weekly_hours = weekly_hours
+        model.updated_at = now
+        self._session.flush()
+        return self.get_point_by_id(point_id)
+
+    def update_point_info(
+        self,
+        *,
+        point_id: UUID,
+        name: str,
+        address: str,
+        neighborhood: str,
+        city: str,
+        state: str,
+        receiving_cost: ReceivingCost,
+        receiving_cost_details: str | None,
+        expected_updated_at: datetime | None,
+        now: datetime,
+    ) -> CollectionPoint | None:
+        model = self._session.execute(
+            select(CollectionPointModel)
+            .where(CollectionPointModel.id == point_id)
+            .with_for_update()
+        ).scalar_one_or_none()
+        if model is None:
+            return None
+
+        if expected_updated_at is not None and model.updated_at != expected_updated_at:
+            raise CapacityConflictError(
+                "As informações deste ponto foram alteradas por outro administrador. "
+                "Recarregue o painel antes de salvar novamente."
+            )
+
+        model.name = name
+        model.address = address
+        model.neighborhood = neighborhood
+        model.city = city
+        model.state = state
+        model.receiving_cost = receiving_cost.value
+        model.receiving_cost_details = receiving_cost_details
         model.updated_at = now
         self._session.flush()
         return self.get_point_by_id(point_id)

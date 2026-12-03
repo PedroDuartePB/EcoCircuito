@@ -1,16 +1,20 @@
 import React, { useEffect, useRef } from "react";
 import L from "leaflet";
+import { DEFAULT_REGION } from "../../../shared/config/regionConfig";
 import {
   type GeoCoordinates,
   type PublicCapacityStatus,
   type PublicCollectionPoint,
+  type SearchCenterReference,
 } from "../../../shared/types/domain";
+import { formatCompactOperatingHours } from "../../../shared/utils/openingHours";
 
 interface CollectionMapProps {
   points: PublicCollectionPoint[];
   selectedPoint: PublicCollectionPoint | null;
   onSelectPoint: (point: PublicCollectionPoint) => void;
   userCoords?: GeoCoordinates | null;
+  searchCenter?: SearchCenterReference | null;
 }
 
 const TILE_URL =
@@ -29,7 +33,7 @@ function buildSafePopupElement(point: PublicCollectionPoint): HTMLElement {
 
   const address = document.createElement("span");
   address.className = "text-xs text-ink-muted block mt-0.5";
-  address.textContent = point.address;
+  address.textContent = `${point.address} — ${point.city}/${point.state}`;
 
   const statusLine = document.createElement("span");
   statusLine.className = "text-xs font-semibold block mt-1.5";
@@ -41,15 +45,22 @@ function buildSafePopupElement(point: PublicCollectionPoint): HTMLElement {
   };
   const info = statusMap[point.capacityStatus];
   statusLine.classList.add(info.colorClass);
-  statusLine.textContent = info.text;
+  statusLine.textContent =
+    point.distanceKm !== undefined
+      ? `${info.text} · ${point.distanceKm.toFixed(1).replace(".", ",")} km`
+      : info.text;
 
-  wrapper.append(title, address, statusLine);
+  const hoursLine = document.createElement("span");
+  hoursLine.className = "text-[11px] text-ink-muted block mt-1";
+  hoursLine.textContent = formatCompactOperatingHours(point.operatingHours);
+
+  wrapper.append(title, address, hoursLine, statusLine);
   return wrapper;
 }
 
-function buildSafeUserPopupElement(): HTMLElement {
+function buildSafeReferencePopupElement(textLabel: string): HTMLElement {
   const label = document.createElement("strong");
-  label.textContent = "Sua localização aproximada (apenas nesta consulta)";
+  label.textContent = textLabel;
   return label;
 }
 
@@ -58,6 +69,7 @@ export const CollectionMap: React.FC<CollectionMapProps> = ({
   selectedPoint,
   onSelectPoint,
   userCoords,
+  searchCenter,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -68,8 +80,8 @@ export const CollectionMap: React.FC<CollectionMapProps> = ({
     if (!mapContainerRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [-7.14, -34.85],
-      zoom: 13,
+      center: [DEFAULT_REGION.latitude, DEFAULT_REGION.longitude],
+      zoom: 12,
       zoomControl: false,
       attributionControl: true,
     });
@@ -143,28 +155,37 @@ export const CollectionMap: React.FC<CollectionMapProps> = ({
       });
     };
 
-    if (userCoords) {
-      const userIcon = L.divIcon({
-        className: "custom-user-marker",
-        html: `
-          <div class="relative flex items-center justify-center">
-            <div class="w-5 h-5 rounded-full bg-blue-600 ring-4 ring-blue-300 shadow-md"></div>
-          </div>
-        `,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
-      });
+    const refLat = userCoords?.latitude ?? searchCenter?.latitude ?? DEFAULT_REGION.latitude;
+    const refLon = userCoords?.longitude ?? searchCenter?.longitude ?? DEFAULT_REGION.longitude;
+    const refPopupLabel = userCoords
+      ? "Sua localização aproximada (apenas nesta consulta)"
+      : `Centro de busca: ${searchCenter?.label || DEFAULT_REGION.name}`;
 
-      userMarkerRef.current = L.marker([userCoords.latitude, userCoords.longitude], {
-        icon: userIcon,
-      })
-        .addTo(map)
-        .bindPopup(buildSafeUserPopupElement());
-    }
+    const refIcon = L.divIcon({
+      className: "custom-user-marker",
+      html: `
+        <div class="relative flex items-center justify-center">
+          <div class="w-4 h-4 rounded-full bg-blue-600 ring-4 ring-blue-300 shadow-md"></div>
+        </div>
+      `,
+      iconSize: [20, 20],
+      iconAnchor: [10, 10],
+    });
+
+    userMarkerRef.current = L.marker([refLat, refLon], { icon: refIcon })
+      .addTo(map)
+      .bindPopup(buildSafeReferencePopupElement(refPopupLabel));
+
+    const validPoints = points.filter(
+      (pt): pt is PublicCollectionPoint & { latitude: number; longitude: number } =>
+        pt.latitude !== null &&
+        pt.longitude !== null &&
+        Number.isFinite(pt.latitude) &&
+        Number.isFinite(pt.longitude)
+    );
 
     const group = L.featureGroup();
-
-    points.forEach((pt, idx) => {
+    validPoints.forEach((pt, idx) => {
       const isSelected = selectedPoint?.id === pt.id;
       const marker = L.marker([pt.latitude, pt.longitude], {
         icon: createCustomIcon(idx, isSelected, pt.capacityStatus),
@@ -180,15 +201,22 @@ export const CollectionMap: React.FC<CollectionMapProps> = ({
       group.addLayer(marker);
     });
 
-    if (points.length > 0) {
-      if (selectedPoint && markersRef.current[selectedPoint.id]) {
+    if (validPoints.length > 0) {
+      if (
+        selectedPoint &&
+        selectedPoint.latitude !== null &&
+        selectedPoint.longitude !== null &&
+        markersRef.current[selectedPoint.id]
+      ) {
         map.setView([selectedPoint.latitude, selectedPoint.longitude], 14, { animate: true });
         markersRef.current[selectedPoint.id].openPopup();
       } else {
         map.fitBounds(group.getBounds().pad(0.15));
       }
+    } else {
+      map.setView([refLat, refLon], 12);
     }
-  }, [points, selectedPoint, userCoords, onSelectPoint]);
+  }, [points, selectedPoint, userCoords, searchCenter, onSelectPoint]);
 
   return (
     <div className="relative w-full h-[380px] sm:h-[460px] lg:h-[580px] rounded-3xl overflow-hidden shadow-sm border border-edge-subtle bg-surface-muted">
@@ -215,8 +243,7 @@ export const CollectionMap: React.FC<CollectionMapProps> = ({
 
       <div className="absolute bottom-8 left-3 right-3 sm:right-auto z-20 pointer-events-none">
         <div className="bg-surface-card/95 backdrop-blur-sm px-3 py-1.5 rounded-xl text-[10px] text-ink-muted border border-edge-subtle shadow-sm max-w-sm">
-          Ordenação imparcial por disponibilidade e distância geográfica. Lista textual completa ao
-          lado.
+          Ordenação imparcial por distância em linha reta (PostGIS) a partir da região selecionada.
         </div>
       </div>
     </div>

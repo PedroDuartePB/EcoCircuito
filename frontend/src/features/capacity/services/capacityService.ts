@@ -3,6 +3,8 @@ import {
   type AdminPointOverview,
   type AdminPointRequest,
   type AdminUpdateMaxCapacityInput,
+  type AdminUpdatePointInfoInput,
+  type AdminUpdatePointLocationInput,
   type AssignedManagerSummary,
   type CapacityLimitRequestInput,
   type CapacityUpdateInput,
@@ -15,6 +17,7 @@ import {
   type PointRequestStatus,
   type PublicationStatus,
   type ReceivingCostStatus,
+  type WeeklyOpeningHours,
 } from "../../../shared/types/domain";
 
 export interface ManagerNewPointRequestInput extends AdminCreatePointInput {
@@ -162,6 +165,67 @@ export async function updateAdminPointVerification(
     includeCsrf: true,
     body: {
       publication_status: publicationStatus,
+    },
+    signal,
+  });
+}
+
+export async function updateAdminPointLocation(
+  input: AdminUpdatePointLocationInput,
+  signal?: AbortSignal
+): Promise<AdminPointOverview> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<AdminPointOverview>(`/admin/points/${input.pointId}/location`, {
+    method: "PATCH",
+    credentials: "include",
+    includeCsrf: true,
+    body: {
+      latitude: input.latitude,
+      longitude: input.longitude,
+      confirm_location: input.confirmLocation,
+    },
+    signal,
+  });
+}
+
+export async function updateAdminPointOpeningHours(
+  pointId: string,
+  weeklyHours: WeeklyOpeningHours,
+  expectedUpdatedAt?: string | null,
+  signal?: AbortSignal
+): Promise<AdminPointOverview> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<AdminPointOverview>(`/admin/points/${pointId}/opening-hours`, {
+    method: "PATCH",
+    credentials: "include",
+    includeCsrf: true,
+    body: {
+      weekly_hours: weeklyHours,
+      expected_updated_at: expectedUpdatedAt ?? null,
+    },
+    signal,
+  });
+}
+
+export async function updateAdminPointInfo(
+  input: AdminUpdatePointInfoInput,
+  signal?: AbortSignal
+): Promise<AdminPointOverview> {
+  await ensureCsrfToken(signal);
+  return apiClient.request<AdminPointOverview>(`/admin/points/${input.pointId}/info`, {
+    method: "PATCH",
+    credentials: "include",
+    includeCsrf: true,
+    body: {
+      name: input.name.trim(),
+      address: input.address.trim(),
+      neighborhood: input.neighborhood.trim(),
+      city: input.city.trim(),
+      state: input.state.trim().toUpperCase(),
+      receiving_cost: input.receivingCost,
+      receiving_cost_details: input.receivingCostDetails?.trim() || null,
+      confirm_location_consistency: input.confirmLocationConsistency,
+      expected_updated_at: input.expectedUpdatedAt ?? null,
     },
     signal,
   });
