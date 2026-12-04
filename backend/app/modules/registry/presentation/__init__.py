@@ -1,1 +1,1 @@
-"""Camada presentation (registry): Rotas FastAPI, schemas Pydantic e dependências HTTP."""
+"""Apresentação HTTP do módulo registry."""

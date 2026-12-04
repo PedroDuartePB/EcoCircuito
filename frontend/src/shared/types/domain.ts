@@ -85,21 +85,69 @@ export interface MaterialCategoryInfo {
   reuseRecommendation: string;
 }
 
+export type ArticleCategory =
+  | "MEIO_AMBIENTE"
+  | "SAUDE_SEGURANCA"
+  | "ECONOMIA_CIRCULAR"
+  | "SEPARACAO_MATERIAIS"
+  | "SEGURANCA_DADOS";
+
+export type ArticleStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+
+export type BadgeTone = "eco" | "amber" | "teal" | "alert";
+
+export type ArticleIconType =
+  | "environment"
+  | "safety"
+  | "circular"
+  | "separation"
+  | "privacy"
+  | "health";
+
 export interface EducationalArticle {
   id: string;
   slug: string;
   title: string;
-  tag: string;
-  badgeColor: string;
   subtitle: string;
+  category: ArticleCategory;
+  tag: string;
+  badgeTone: BadgeTone;
+  badgeColor?: string;
+  iconType: ArticleIconType;
   summary: string;
   fullContent: string[];
   keyRecommendations: string[];
+  safetyAlert?: string | null;
   source: string;
   technicalValidation: string;
+  publicationStatus?: ArticleStatus;
+  publishedAt?: string | null;
   reviewedAt?: string;
-  iconType: "environment" | "health" | "circular";
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export interface AdminArticleCreateInput {
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: ArticleCategory;
+  tag: string;
+  badgeTone: BadgeTone;
+  iconType: Exclude<ArticleIconType, "health">;
+  summary: string;
+  bodyParagraphs: string[];
+  keyRecommendations: string[];
+  safetyAlert?: string | null;
+  sourceReference: string;
+  technicalValidationNote: string;
+  publishImmediately?: boolean;
+}
+
+export type AdminArticleUpdateInput = Omit<
+  AdminArticleCreateInput,
+  "slug" | "publishImmediately"
+>;
 
 export interface SearchCenterReference {
   latitude: number;
@@ -211,21 +259,373 @@ export interface AdminUpdatePointInfoInput {
   expectedUpdatedAt?: string | null;
 }
 
-/** Contrato futuro Fase 4 (POST /api/v1/disposals) */
+export type DisposalStatus =
+  | "REPORTED_UNVERIFIED"
+  | "PENDING_VALIDATION"
+  | "VERIFIED_RECEIPT"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export type DisposalLinkOrigin = "AUTHENTICATED_SUBMIT" | "PROTOCOL_CLAIM";
+
+export type DisposalSourceOrigin = "WEB_ANONYMOUS" | "WEB_AUTHENTICATED" | "MANAGER_IN_PERSON";
+
+export type ConferenceMode = "IN_PERSON_MANAGER" | "STAFF_ASSISTED_DECLARED";
+
+export type ValidationDecision = "CONFIRMED" | "REJECTED" | "REVERSAL_VOIDED";
+
+export type PointsLedgerEntryType = "CREDIT_CONFIRMED_DISPOSAL" | "DEBIT_REVERSAL";
+
+export type ItemValidationStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "DIVERGENT"
+  | "REJECTED"
+  | "REVERSED";
+
+export interface DisposalItemInput {
+  materialId: string;
+  declaredItemCount?: number | null;
+  declaredMeasurementValue?: number | null;
+  declaredMeasurementUnit?: MaterialUnit | null;
+}
+
+export interface DisposalItemView {
+  id: string;
+  disposalRecordId: string;
+  lineOrder: number;
+  materialId: string;
+  materialName: string;
+  materialSlug: string;
+  materialDefaultUnit: MaterialUnit;
+  declaredItemCount: number | null;
+  declaredMeasurementValue: number | null;
+  declaredMeasurementUnit: MaterialUnit | null;
+  receivedItemCount: number | null;
+  receivedMeasurementValue: number | null;
+  receivedMeasurementUnit: MaterialUnit | null;
+  itemStatus: ItemValidationStatus;
+  validationNote?: string | null;
+}
+
+export interface UnitTotalsAggregate {
+  declaredItemsTotal: number;
+  verifiedItemsTotal: number;
+  declaredKgTotal: number;
+  verifiedKgTotal: number;
+  declaredLiterTotal: number;
+  verifiedLiterTotal: number;
+}
+
+export interface DisposalLimitPolicy {
+  maxProtocolsPerCitizenPerDay: number;
+  maxMaterialLinesPerProtocol: number;
+  maxUnitCountPerMaterial: number;
+  maxKgPerMaterial: number;
+  maxLiterPerMaterial: number;
+  referenceTimezone: string;
+  anonymousSessionMaxPerDay: number;
+  policyNotes: string;
+  updatedAt: string;
+}
+
+export interface CitizenDailyQuotaStatus {
+  referenceLocalDate: string;
+  referenceTimezone: string;
+  maxProtocolsPerDay: number;
+  protocolsCreatedToday: number;
+  remainingProtocolsToday: number;
+  scoringSlotAvailableToday: boolean;
+}
+
+export interface DisposalLimitsPolicyView {
+  policy: DisposalLimitPolicy;
+  citizenQuota?: CitizenDailyQuotaStatus | null;
+}
+
+export interface AdminDisposalLimitsUpdateInput {
+  maxProtocolsPerCitizenPerDay: number;
+  maxMaterialLinesPerProtocol: number;
+  maxUnitCountPerMaterial: number;
+  maxKgPerMaterial: number;
+  maxLiterPerMaterial: number;
+  referenceTimezone: string;
+  anonymousSessionMaxPerDay: number;
+  policyNotes: string;
+}
+
+/** Contrato oficial Fases 4 e 5 (POST /api/v1/disposals) */
 export interface DisposalSubmitInput {
   pointId: string;
-  materialId: string;
-  quantity: number;
-  unit: string;
+  materialId?: string;
+  quantity?: number;
+  unit?: MaterialUnit;
+  items?: DisposalItemInput[];
   consideredReuse: boolean;
   acknowledgedDataSafetyGuidance: boolean;
+  notes?: string;
+  linkToAccount?: boolean;
+}
+
+export interface ManagerInPersonDisposalInput {
+  materialId?: string;
+  quantity?: number;
+  unit?: MaterialUnit;
+  items?: DisposalItemInput[];
+  confirmImmediately: boolean;
+  conferenceMode: ConferenceMode;
+  notes?: string;
+  administrativeNote?: string;
+  exceptionalOverLimit?: boolean;
+  exceptionalLimitReason?: string;
 }
 
 export interface DisposalReceiptResponse {
+  id?: string;
+  receiptProtocol?: string | null;
   receiptCode: string;
-  status: "REPORTED_UNVERIFIED";
+  receiptPrefix?: string;
+  claimToken?: string | null;
+  claimTokenExpiresAt?: string | null;
+  claimEligible?: boolean;
+  status: DisposalStatus;
+  sourceOrigin?: DisposalSourceOrigin;
+  pointId?: string;
+  pointName?: string;
+  materialId?: string;
+  materialName?: string;
+  quantity?: number;
+  unit?: MaterialUnit;
+  items?: DisposalItemView[];
+  referenceLocalDate?: string | null;
+  referenceTimezone?: string;
+  isExceptionalOverLimit?: boolean;
+  consideredReuse?: boolean;
+  linkedToAccount?: boolean;
+  idempotentReplay?: boolean;
   message: string;
   createdAt: string;
+}
+
+export interface ProtocolLookupResult {
+  pointName: string;
+  materialName: string;
+  quantity: number;
+  unit: MaterialUnit;
+  status: DisposalStatus;
+  sourceOrigin?: DisposalSourceOrigin;
+  consideredReuse: boolean;
+  createdAt: string;
+  validatedAt?: string | null;
+  cancelledAt: string | null;
+  expiresAt?: string | null;
+  receivedQuantity?: number | null;
+  items?: DisposalItemView[];
+  referenceLocalDate?: string | null;
+  referenceTimezone?: string;
+}
+
+export interface DisposalValidationEntry {
+  id: string;
+  disposalRecordId: string;
+  pointId: string;
+  validatorUserId: string;
+  decision: ValidationDecision;
+  conferenceMode: ConferenceMode;
+  declaredQuantity: number;
+  receivedQuantity: number;
+  unit: MaterialUnit;
+  administrativeNote: string | null;
+  reason: string | null;
+  sourceOriginSnapshot: DisposalSourceOrigin;
+  validatedAt: string;
+}
+
+export interface MaterialImpactAggregate {
+  materialId: string;
+  slug: string;
+  name: string;
+  unit: MaterialUnit;
+  reportedCount: number;
+  verifiedCount?: number;
+  declaredQuantity: number;
+  verifiedQuantity?: number;
+  declaredItemCount?: number;
+  verifiedItemCount?: number;
+  declaredKg?: number;
+  verifiedKg?: number;
+  declaredLiter?: number;
+  verifiedLiter?: number;
+}
+
+export interface PublicImpactSummary {
+  totalActiveRecords: number;
+  reportedUnverifiedCount: number;
+  pendingValidationCount?: number;
+  verifiedReceiptCount: number;
+  rejectedCount?: number;
+  cancelledCount: number;
+  expiredCount?: number;
+  reuseConsideredCount: number;
+  activeVerifiedPointsCount: number;
+  pointsWithReportsCount: number;
+  periodStart: string | null;
+  periodEnd: string | null;
+  generatedAt: string;
+  byMaterial: MaterialImpactAggregate[];
+  totalsByUnit?: UnitTotalsAggregate;
+  methodologyNote: string;
+}
+
+export interface CitizenDisposalHistoryItem {
+  disposalId: string;
+  pointId: string;
+  pointName: string;
+  pointCity: string;
+  pointState: string;
+  materialId: string;
+  materialName: string;
+  materialSlug: string;
+  quantity: number;
+  unit: MaterialUnit;
+  consideredReuse: boolean;
+  acknowledgedDataSafetyGuidance: boolean;
+  notes: string | null;
+  receiptPrefix: string;
+  status: DisposalStatus;
+  sourceOrigin?: DisposalSourceOrigin;
+  linkOrigin: DisposalLinkOrigin;
+  linkedAt: string;
+  validatedAt?: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  latestValidation?: DisposalValidationEntry | null;
+  pointsAwarded?: number;
+  items?: DisposalItemView[];
+  referenceLocalDate?: string | null;
+  referenceTimezone?: string;
+  pointsEligible?: boolean;
+}
+
+export interface CitizenPersonalIndicators {
+  totalRecords: number;
+  reportedUnverifiedCount: number;
+  pendingValidationCount?: number;
+  verifiedReceiptCount: number;
+  rejectedCount?: number;
+  cancelledCount: number;
+  distinctPointsCount: number;
+  pointsBalance?: number;
+  byMaterial: MaterialImpactAggregate[];
+  totalsByUnit?: UnitTotalsAggregate;
+}
+
+export interface CitizenHistoryResponse {
+  items: CitizenDisposalHistoryItem[];
+  total: number;
+  indicators: CitizenPersonalIndicators;
+}
+
+export interface ClaimDisposalResult {
+  disposal: CitizenDisposalHistoryItem;
+  pointsAwarded: number;
+  creditStatus: string;
+  message: string;
+}
+
+export interface ManagerDisposalView {
+  disposalId: string;
+  pointId: string;
+  pointName: string;
+  materialId: string;
+  materialName: string;
+  materialSlug: string;
+  quantity: number;
+  unit: MaterialUnit;
+  status: DisposalStatus;
+  sourceOrigin: DisposalSourceOrigin;
+  consideredReuse: boolean;
+  notes: string | null;
+  receiptPrefix: string;
+  isLinkedToCitizen: boolean;
+  citizenDisplayName: string | null;
+  createdAt: string;
+  expiresAt: string | null;
+  validatedAt: string | null;
+  validations: DisposalValidationEntry[];
+  items?: DisposalItemView[];
+  referenceLocalDate?: string | null;
+  referenceTimezone?: string;
+  isExceptionalOverLimit?: boolean;
+  exceptionalLimitReason?: string | null;
+  pointsEligible?: boolean;
+}
+
+export interface ManagerValidateItemInput {
+  itemId: string;
+  confirmed: boolean;
+  receivedItemCount?: number | null;
+  receivedMeasurementValue?: number | null;
+  receivedMeasurementUnit?: MaterialUnit | null;
+  note?: string | null;
+}
+
+export interface ManagerValidateDisposalInput {
+  approve: boolean;
+  conferenceMode: ConferenceMode;
+  receivedQuantity?: number | null;
+  itemValidations?: ManagerValidateItemInput[];
+  administrativeNote?: string | null;
+  reason?: string | null;
+}
+
+export interface ManagerValidationResult {
+  disposal: ManagerDisposalView;
+  validation: DisposalValidationEntry;
+  pointsCredited: number;
+  creditStatus: string;
+}
+
+export interface MaterialScoringRule {
+  materialId: string;
+  materialSlug: string;
+  materialName: string;
+  unit: MaterialUnit;
+  pointsPerUnit: number;
+  isEnabled: boolean;
+  ruleDescription: string | null;
+  updatedAt: string;
+}
+
+export interface ScoringProgramPolicy {
+  programName: string;
+  isActive: boolean;
+  policyNotes: string;
+  updatedAt: string;
+  rules: MaterialScoringRule[];
+}
+
+export interface CitizenPointsLedgerEntry {
+  id: string;
+  disposalRecordId: string;
+  receiptPrefix: string;
+  pointName: string;
+  materialName: string;
+  entryType: PointsLedgerEntryType;
+  pointsDelta: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface CitizenPointsSummary {
+  programName: string;
+  programActive: boolean;
+  policyNotes: string;
+  currentBalance: number;
+  totalCredited: number;
+  totalReversed: number;
+  entries: CitizenPointsLedgerEntry[];
 }
 
 export type UserRole = "CITIZEN" | "POINT_MANAGER" | "ADMIN";

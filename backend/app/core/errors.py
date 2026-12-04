@@ -42,6 +42,27 @@ from app.modules.capacity.domain.errors import (
     PointRequestAlreadyDecidedError,
     PointRequestNotFoundError,
 )
+from app.modules.education.domain.errors import (
+    DuplicateArticleSlugError,
+    EducationalArticleNotFoundError,
+    EducationDomainError,
+    InvalidArticlePayloadError,
+)
+from app.modules.registry.domain.errors import (
+    DailyQuotaExceededError,
+    DisposalClaimDeniedError,
+    DisposalIdempotencyConflictError,
+    DisposalRecordNotFoundError,
+    DisposalStatusTransitionError,
+    DisposalValidationPermissionError,
+    InsufficientPointsBalanceError,
+    InvalidDisposalSubmissionError,
+    InvalidProtocolFormatError,
+    MaterialNotAcceptedByPointError,
+    PointNotEligibleForDisposalError,
+    RegistryDomainError,
+    ScoringRuleValidationError,
+)
 from app.modules.search.domain.errors import (
     DuplicateSuggestionError,
     InvalidSearchParametersError,
@@ -116,6 +137,39 @@ def resolve_search_error_status(exc: SearchDomainError) -> int:
     return _SEARCH_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
 
 
+_REGISTRY_ERROR_STATUS_MAP: dict[type[RegistryDomainError], int] = {
+    InvalidDisposalSubmissionError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    InvalidProtocolFormatError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    MaterialNotAcceptedByPointError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    PointNotEligibleForDisposalError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    DisposalClaimDeniedError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ScoringRuleValidationError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    DisposalValidationPermissionError: status.HTTP_403_FORBIDDEN,
+    DisposalRecordNotFoundError: status.HTTP_404_NOT_FOUND,
+    DisposalIdempotencyConflictError: status.HTTP_409_CONFLICT,
+    DisposalStatusTransitionError: status.HTTP_409_CONFLICT,
+    InsufficientPointsBalanceError: status.HTTP_409_CONFLICT,
+    DailyQuotaExceededError: status.HTTP_429_TOO_MANY_REQUESTS,
+}
+
+
+def resolve_registry_error_status(exc: RegistryDomainError) -> int:
+    """Resolve código HTTP padronizado para erros de registro de descartes."""
+    return _REGISTRY_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
+
+
+_EDUCATION_ERROR_STATUS_MAP: dict[type[EducationDomainError], int] = {
+    InvalidArticlePayloadError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    EducationalArticleNotFoundError: status.HTTP_404_NOT_FOUND,
+    DuplicateArticleSlugError: status.HTTP_409_CONFLICT,
+}
+
+
+def resolve_education_error_status(exc: EducationDomainError) -> int:
+    """Resolve código HTTP padronizado para erros do módulo educativo."""
+    return _EDUCATION_ERROR_STATUS_MAP.get(type(exc), status.HTTP_400_BAD_REQUEST)
+
+
 class ServiceUnavailableError(Exception):
     """Erro disparado quando dependências críticas (PostgreSQL/PostGIS) estão indisponíveis."""
 
@@ -188,6 +242,24 @@ def register_exception_handlers(app: FastAPI) -> None:
     ) -> JSONResponse:
         return JSONResponse(
             status_code=resolve_search_error_status(exc),
+            content=build_error_payload(code=exc.code, message=exc.message),
+        )
+
+    @app.exception_handler(RegistryDomainError)
+    async def handle_registry_domain_error(
+        _request: Request, exc: RegistryDomainError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=resolve_registry_error_status(exc),
+            content=build_error_payload(code=exc.code, message=exc.message),
+        )
+
+    @app.exception_handler(EducationDomainError)
+    async def handle_education_domain_error(
+        _request: Request, exc: EducationDomainError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=resolve_education_error_status(exc),
             content=build_error_payload(code=exc.code, message=exc.message),
         )
 

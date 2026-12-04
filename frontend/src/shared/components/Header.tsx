@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { LayoutDashboard, LogOut, Menu, Shield, UserCircle2, X } from "lucide-react";
+import { History, LayoutDashboard, LogOut, Menu, Shield, UserCircle2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ContrastToggle } from "../accessibility/ContrastToggle";
 import { type AuthenticatedUser } from "../types/domain";
@@ -88,6 +88,15 @@ export const Header: React.FC<HeaderProps> = ({
 
             {currentUser ? (
               <>
+                {currentUser.role === "CITIZEN" && (
+                  <Link
+                    to="/historico"
+                    className="px-3.5 py-2 text-xs font-bold text-ink-heading bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-all inline-flex items-center gap-1.5"
+                  >
+                    <History className="w-3.5 h-3.5 text-ink-accent shrink-0" />
+                    <span>Meu histórico</span>
+                  </Link>
+                )}
                 {currentUser.role === "POINT_MANAGER" && (
                   <Link
                     to="/gestor"
@@ -193,6 +202,16 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="pt-3 border-t border-edge-subtle flex flex-col gap-2.5">
                 {currentUser ? (
                   <>
+                    {currentUser.role === "CITIZEN" && (
+                      <Link
+                        to="/historico"
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="w-full py-2.5 text-center font-semibold text-ink-heading bg-surface-subtle hover:bg-surface-muted border border-edge-strong rounded-xl transition-colors inline-flex items-center justify-center gap-2"
+                      >
+                        <History className="w-4 h-4 text-ink-accent shrink-0" />
+                        <span>Meu histórico</span>
+                      </Link>
+                    )}
                     {currentUser.role === "POINT_MANAGER" && (
                       <Link
                         to="/gestor"

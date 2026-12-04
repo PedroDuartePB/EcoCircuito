@@ -1,1 +1,1 @@
-"""Módulo Education (schema education): cartilhas e alertas de segurança."""
+"""Módulo education: orientações ambientais e segurança no manuseio de REEE."""

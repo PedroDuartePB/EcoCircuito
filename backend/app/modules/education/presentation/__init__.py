@@ -1,1 +1,1 @@
-"""Camada presentation (education): Rotas FastAPI, schemas Pydantic e dependências HTTP."""
+"""Apresentação HTTP do módulo education."""

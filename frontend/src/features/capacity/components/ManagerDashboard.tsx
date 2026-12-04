@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { AlertCircle, Building2, RefreshCw } from "lucide-react";
 import { ApiError } from "../../../api/client";
 import { type AuthenticatedUser, type ManagerPointSummary } from "../../../shared/types/domain";
+import { ManagerDisposalPanel } from "../../registry/components/ManagerDisposalPanel";
 import { fetchManagerPoints } from "../services/capacityService";
 import { ManagerRequestsSection } from "./ManagerRequestsSection";
 import { PointCapacityEditor } from "./PointCapacityEditor";
@@ -13,6 +14,7 @@ interface ManagerDashboardProps {
 export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({ currentUser = null }) => {
   const [points, setPoints] = useState<ManagerPointSummary[]>([]);
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
+  const [activePointTab, setActivePointTab] = useState<"capacity" | "disposals">("capacity");
   const [requestsRefreshKey, setRequestsRefreshKey] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -145,13 +147,55 @@ export const ManagerDashboard: React.FC<ManagerDashboardProps> = ({ currentUser 
               })}
             </div>
 
-            <div className="lg:col-span-8">
+            <div className="lg:col-span-8 space-y-4">
               {selectedPointId && (
-                <PointCapacityEditor
-                  pointId={selectedPointId}
-                  onCapacitySaved={() => void loadPoints()}
-                  onLimitRequestSubmitted={() => setRequestsRefreshKey((prev) => prev + 1)}
-                />
+                <>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    role="tablist"
+                    aria-label="Ferramentas do ponto selecionado"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activePointTab === "capacity"}
+                      onClick={() => setActivePointTab("capacity")}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                        activePointTab === "capacity"
+                          ? "bg-action-primary text-action-primaryFg border-action-primary"
+                          : "bg-surface-card text-ink-base border-edge-default hover:bg-surface-muted"
+                      }`}
+                    >
+                      Capacidade operacional
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activePointTab === "disposals"}
+                      onClick={() => setActivePointTab("disposals")}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                        activePointTab === "disposals"
+                          ? "bg-action-primary text-action-primaryFg border-action-primary"
+                          : "bg-surface-card text-ink-base border-edge-default hover:bg-surface-muted"
+                      }`}
+                    >
+                      Validar descartes &amp; Presencial
+                    </button>
+                  </div>
+
+                  {activePointTab === "capacity" ? (
+                    <PointCapacityEditor
+                      pointId={selectedPointId}
+                      onCapacitySaved={() => void loadPoints()}
+                      onLimitRequestSubmitted={() => setRequestsRefreshKey((prev) => prev + 1)}
+                    />
+                  ) : (
+                    <ManagerDisposalPanel
+                      pointId={selectedPointId}
+                      pointName={points.find((p) => p.id === selectedPointId)?.name || "Ponto"}
+                    />
+                  )}
+                </>
               )}
             </div>
           </div>

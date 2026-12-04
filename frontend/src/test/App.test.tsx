@@ -95,7 +95,7 @@ describe("App — Etapa 0.5 Integração Frontend + Alto Contraste WCAG", () => 
     expect(screen.getByRole("link", { name: /ir para o conteúdo principal/i })).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(
-      screen.getByText(/Modo demonstração parcial \(Fases 4–5 simuladas\) — Busca pública e mapa conectados à API real\./i)
+      screen.getByText(/Modo demonstração parcial — Visualização demonstrativa/i)
     ).toBeInTheDocument();
 
     await waitFor(() => {

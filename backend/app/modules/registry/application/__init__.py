@@ -1,1 +1,1 @@
-"""Camada application (registry): Casos de uso, portas (Protocol) e autorização de negócio."""
+"""Camada de aplicação do módulo registry."""

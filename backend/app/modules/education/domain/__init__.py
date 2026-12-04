@@ -1,1 +1,1 @@
-"""Camada domain (education): Entidades e invariantes de domínio (sem FastAPI ou SQLAlchemy)."""
+"""Domínio do módulo education."""

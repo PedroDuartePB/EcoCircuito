@@ -1,4 +1,5 @@
 import { apiClient, ensureCsrfToken } from "../../../api/client";
+import { requestMaterialsCatalog } from "../../../shared/catalog/materialsCatalogStore";
 import {
   type AdminPointOverview,
   type AdminPointRequest,
@@ -40,11 +41,7 @@ export interface AdminCreatePointInput {
 export async function fetchMaterialsCatalog(
   signal?: AbortSignal
 ): Promise<MaterialCatalogItem[]> {
-  return apiClient.request<MaterialCatalogItem[]>("/materials", {
-    method: "GET",
-    credentials: "omit",
-    signal,
-  });
+  return requestMaterialsCatalog(signal);
 }
 
 export async function fetchManagerPoints(

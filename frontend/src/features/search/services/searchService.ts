@@ -1,4 +1,5 @@
 import { apiClient, ensureCsrfToken } from "../../../api/client";
+import { requestMaterialsCatalog } from "../../../shared/catalog/materialsCatalogStore";
 import { DEFAULT_REGION } from "../../../shared/config/regionConfig";
 import {
   type AdminPointSuggestion,
@@ -102,11 +103,7 @@ function mapBackendPointToPublic(item: BackendSearchPoint): PublicCollectionPoin
 export async function fetchPublicMaterials(
   signal?: AbortSignal
 ): Promise<MaterialCatalogItem[]> {
-  return apiClient.request<MaterialCatalogItem[]>("/materials", {
-    method: "GET",
-    credentials: "omit",
-    signal,
-  });
+  return requestMaterialsCatalog(signal);
 }
 
 export async function searchCollectionPointsPage(

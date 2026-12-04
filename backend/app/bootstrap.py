@@ -22,6 +22,12 @@ from app.modules.auth.infrastructure.security import (
 from app.modules.auth.presentation.router import router as auth_router
 from app.modules.capacity.application.use_cases import CapacityService
 from app.modules.capacity.presentation.router import router as capacity_router
+from app.modules.education.application.use_cases import EducationService
+from app.modules.education.infrastructure.repositories import SqlAlchemyEducationRepository
+from app.modules.education.presentation.router import router as education_router
+from app.modules.registry.application.use_cases import RegistryService
+from app.modules.registry.infrastructure.repositories import SqlAlchemyDisposalRepository
+from app.modules.registry.presentation.router import router as registry_router
 from app.modules.search.application.use_cases import SearchService
 from app.modules.search.presentation.router import router as search_router
 
@@ -48,6 +54,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         user_directory=auth_service,
     )
     search_service = SearchService(session_factory=session_factory)
+    registry_service = RegistryService(
+        repository=SqlAlchemyDisposalRepository(session_factory),
+        receipt_pepper=resolved_settings.effective_receipt_pepper,
+        claim_token_ttl_days=resolved_settings.disposal_claim_token_ttl_days,
+        protocol_ttl_days=resolved_settings.disposal_protocol_ttl_days,
+    )
+    education_service = EducationService(
+        repository=SqlAlchemyEducationRepository(session_factory),
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -57,6 +72,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.auth_service = auth_service
         app.state.capacity_service = capacity_service
         app.state.search_service = search_service
+        app.state.registry_service = registry_service
+        app.state.education_service = education_service
         app.state.csrf_manager = csrf_manager
         app.state.rate_limiter = rate_limiter
         try:
@@ -81,6 +98,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.auth_service = auth_service
     app.state.capacity_service = capacity_service
     app.state.search_service = search_service
+    app.state.registry_service = registry_service
+    app.state.education_service = education_service
     app.state.csrf_manager = csrf_manager
     app.state.rate_limiter = rate_limiter
 
@@ -99,6 +118,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(capacity_router)
     app.include_router(search_router)
+    app.include_router(registry_router)
+    app.include_router(education_router)
 
     return app
 

@@ -15,13 +15,12 @@ import { MaterialsSection } from "../features/education/components/MaterialsSect
 import { SDGSection } from "../features/education/components/SDGSection";
 import { DisposalSection } from "../features/registry/components/DisposalSection";
 import { ImpactSection } from "../features/registry/components/ImpactSection";
+import { CitizenHistoryPage } from "../features/registry/pages/CitizenHistoryPage";
 import { CollectionPointsSection } from "../features/search/components/CollectionPointsSection";
 import { HeroSection } from "../features/search/components/HeroSection";
 import { PointSuggestionModal } from "../features/search/components/PointSuggestionModal";
-import {
-  fetchPublicMaterials,
-  searchCollectionPointsPage,
-} from "../features/search/services/searchService";
+import { searchCollectionPointsPage } from "../features/search/services/searchService";
+import { useMaterialsCatalog } from "../shared/catalog/useMaterialsCatalog";
 import { DemoBanner, type HealthState } from "../shared/components/DemoBanner";
 import { Footer } from "../shared/components/Footer";
 import { Header } from "../shared/components/Header";
@@ -36,7 +35,6 @@ import {
 import {
   type AuthenticatedUser,
   type GeoCoordinates,
-  type MaterialCatalogItem,
   type PointSearchFilters,
   type PublicCollectionPoint,
   type SearchCenterReference,
@@ -67,7 +65,7 @@ export const AppRoutes: React.FC = () => {
 
   const [points, setPoints] = useState<PublicCollectionPoint[]>([]);
   const [totalResults, setTotalResults] = useState<number>(0);
-  const [materials, setMaterials] = useState<MaterialCatalogItem[]>([]);
+  const { materials } = useMaterialsCatalog();
   const [searchCenter, setSearchCenter] = useState<SearchCenterReference>(INITIAL_CENTER);
   const [activeRegion, setActiveRegion] = useState<RegionalPresetCenter | null>(
     REGIONAL_PRESET_CENTERS[0]
@@ -78,6 +76,7 @@ export const AppRoutes: React.FC = () => {
   const [filters, setFilters] = useState<PointSearchFilters>(INITIAL_FILTERS);
   const [userCoords, setUserCoords] = useState<GeoCoordinates | null>(null);
   const [suggestionModalOpen, setSuggestionModalOpen] = useState(false);
+  const [impactRefreshKey, setImpactRefreshKey] = useState(0);
   const [targetPointForDisposal, setTargetPointForDisposal] =
     useState<PublicCollectionPoint | null>(null);
   const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(null);
@@ -172,12 +171,6 @@ export const AppRoutes: React.FC = () => {
             ? err.message
             : "Não foi possível verificar a disponibilidade da API.";
         setHealth({ kind: "error", message });
-      });
-
-    fetchPublicMaterials(controller.signal)
-      .then((list) => setMaterials(list))
-      .catch(() => {
-        // Falha no catálogo não substitui por dados falsos; chips ficam vazios com "Todos os materiais"
       });
 
     void loadPoints(INITIAL_FILTERS, null, REGIONAL_PRESET_CENTERS[0], controller.signal);
@@ -344,13 +337,22 @@ export const AppRoutes: React.FC = () => {
 
         <HowItWorksSection />
 
-        <MaterialsSection onFilterByMaterial={handleFilterByMaterialFromGuide} />
+        <MaterialsSection
+          materials={materials}
+          onFilterByMaterial={handleFilterByMaterialFromGuide}
+        />
 
         <EducationSection />
 
-        <DisposalSection points={points} preSelectedPoint={targetPointForDisposal} />
+        <DisposalSection
+          points={points}
+          materials={materials}
+          currentUser={currentUser}
+          preSelectedPoint={targetPointForDisposal}
+          onDisposalRecorded={() => setImpactRefreshKey((k) => k + 1)}
+        />
 
-        <ImpactSection />
+        <ImpactSection refreshKey={impactRefreshKey} />
 
         <ManagementPreviewSection currentUser={currentUser} onOpenAuth={handleOpenAuth} />
 
@@ -380,6 +382,29 @@ export const AppRoutes: React.FC = () => {
     <>
       <Routes>
         <Route path="/" element={homePage} />
+        <Route
+          path="/historico"
+          element={
+            <ProtectedRoute
+              allowedRoles={["CITIZEN"]}
+              sessionStatus={sessionStatus}
+              currentUser={currentUser}
+              sessionError={sessionError}
+              onRetrySession={() => {
+                void loadSession();
+              }}
+              onOpenAuth={handleOpenAuth}
+            >
+              {currentUser ? (
+                <CitizenHistoryPage
+                  currentUser={currentUser}
+                  onOpenAccount={() => setAccountModalOpen(true)}
+                  onLogout={handleLogout}
+                />
+              ) : null}
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/gestor"
           element={

@@ -1,1 +1,1 @@
-"""Módulo Registry (schema registry): descarte sem identificação pessoal."""
+"""Módulo registry: registro de descartes, histórico opt-in e impacto agregado."""

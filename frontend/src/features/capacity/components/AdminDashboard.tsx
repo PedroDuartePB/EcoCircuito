@@ -47,6 +47,9 @@ import {
   updateAdminPointOpeningHours,
   updateAdminPointVerification,
 } from "../services/capacityService";
+import { AdminEducationPanel } from "../../education/components/AdminEducationPanel";
+import { AdminScoringPanel } from "../../registry/components/AdminScoringPanel";
+import { AdminDisposalLimitsPanel } from "../../registry/components/AdminDisposalLimitsPanel";
 import { AdminRequestsPanel } from "./AdminRequestsPanel";
 import { AdminSuggestionsPanel } from "./AdminSuggestionsPanel";
 import { PointCapacityEditor } from "./PointCapacityEditor";
@@ -700,6 +703,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           suggestions={suggestions}
           allPoints={points}
           onSuggestionModerated={() => loadAdminData()}
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => {
+            setFeedbackMsg(null);
+            setErrorMsg(msg);
+          }}
+        />
+
+        <AdminEducationPanel
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => {
+            setFeedbackMsg(null);
+            setErrorMsg(msg);
+          }}
+        />
+
+        <AdminScoringPanel
+          onFeedback={(msg) => {
+            setErrorMsg(null);
+            setFeedbackMsg(msg);
+          }}
+          onError={(msg) => {
+            setFeedbackMsg(null);
+            setErrorMsg(msg);
+          }}
+        />
+
+        <AdminDisposalLimitsPanel
           onFeedback={(msg) => {
             setErrorMsg(null);
             setFeedbackMsg(msg);

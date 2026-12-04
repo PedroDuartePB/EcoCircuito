@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { AlertCircle, LogOut, ShieldCheck, Trash2, UserCheck, X } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useInRouterContext } from "react-router-dom";
 import { ApiError } from "../../../api/client";
 import { AccessibleModal } from "../../../shared/accessibility/AccessibleModal";
 import { type AuthenticatedUser, type UserRole } from "../../../shared/types/domain";
@@ -32,6 +32,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   const [confirmDeletion, setConfirmDeletion] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const inRouter = useInRouterContext();
 
   React.useEffect(() => {
     if (!isOpen) {
@@ -151,9 +152,26 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       <div className="p-3.5 rounded-xl bg-surface-subtle border border-edge-subtle text-xs text-ink-muted leading-relaxed mb-5">
         {user.role === "CITIZEN" ? (
           <span>
-            Sua sessão utiliza cookies seguros <code>HttpOnly</code>. O histórico pessoal de
-            descartes e o vínculo opcional serão conectados na Fase 4; o registro anônimo continua
-            disponível normalmente.
+            Sua sessão utiliza cookies seguros <code>HttpOnly</code>. Acompanhe os registros
+            vinculados opcionalmente à sua conta em{" "}
+            {inRouter ? (
+              <Link
+                to="/historico"
+                onClick={onClose}
+                className="font-bold underline text-ink-accent"
+              >
+                Meu Histórico de Descartes
+              </Link>
+            ) : (
+              <a
+                href="/historico"
+                onClick={onClose}
+                className="font-bold underline text-ink-accent"
+              >
+                Meu Histórico de Descartes
+              </a>
+            )}
+            ; o envio anônimo continua disponível normalmente.
           </span>
         ) : (
           <span>
