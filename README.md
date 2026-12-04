@@ -19,8 +19,8 @@ Para garantir a eficiência da solução, a plataforma contará com os seguintes
 ### Links do Backlog
 
 - Documento de planejamento: [Documento_Visao_de_Produto](https://docs.google.com/document/d/1f__PDKJ6EY8oc-C98-EyopkQSdKQ53_a/edit?usp=sharing&ouid=102241940562202442801&rtpof=true&sd=true)
-- Modelos de tela:
-- Slides par o Pitch: 
+- Modelos de tela: [Protótipo da Sprint 2 no Figma](https://www.figma.com/make/c4iQIDExXi95yOSjJgDkAZ/Interface-mobile-EcoCircuito?p=f&fullscreen=1)
+- Slides par o Pitch: https://www.canva.com/design/DAHYljSkhKA/8PfgxTDi45SFGeacyvkGYA/edit
 
 ### Integrantes
 
