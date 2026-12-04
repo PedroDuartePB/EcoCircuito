@@ -148,10 +148,3 @@ O feedback vem das entrevistas feitas sobre o protótipo de tela e ainda não ap
 | Média | Comprovante de descarte e contestação (SE20, SE06) | Gemilson, Cláudia |
 | Média | Registro de acessos aos dados detalhados (SE12) | Cláudia, Gepeto |
 | Baixa | Direito de resposta em denúncias (SE17) | Gepeto, Cláudia |
-
-## 6. Pontos a confirmar com o time
-
-- A atribuição dos artefatos às Sprints 3, 4 e 5 está correta?
-- RF11 e RNF13 estão como pendentes porque não foram modelados. Se algum deles foi implementado, o status muda.
-- O que aconteceu com Histórico de Descartes, Opção de Descarte e Rotas no Mapa?
-- Qual foi a decisão sobre registro anônimo e login?
