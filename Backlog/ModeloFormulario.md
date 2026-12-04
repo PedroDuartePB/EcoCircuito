@@ -14,17 +14,17 @@ Instruções: Preencha os campos com base em entrevistas, observações, pesquis
 [ ] Transportador / Operador logístico\
 [ ] Gestor público / Órgão fiscalizador\
 [ ] Empresa / Organização parceira\
-[ ] Outro\
+[ ] Outro
 
 ### Nível de interesse
 [ ] Baixo\
 [ ] Médio\
-[ ] Alto\
+[ ] Alto
 
 ### Influência
 [ ] Baixo\
 [ ] Médio\
-[ ] Alto\
+[ ] Alto
 
 ## Detalhamento
 ### Perfil e contexto
