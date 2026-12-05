@@ -1,0 +1,115 @@
+# EcoCircuito – Sprint Retrospective (Sprints 3, 4 e 5)
+
+## 1. Sprint 3 – Requisitos não funcionais e cenários BDD
+
+### O que funcionou bem
+
+- **Cobertura ampla de qualidade.** Os 14 RNFs abrangem usabilidade, desempenho, segurança, disponibilidade, LGPD, manutenibilidade, compatibilidade e escalabilidade.
+- **Cenários que viram histórias.** Os 7 cenários BDD deram origem às histórias da v2, com critérios de aceitação ligados a cada cenário.
+- **Coluna de fonte.** O registro de quem originou cada história (IA, Time ou Ambos) ajuda a rastrear a origem dos requisitos.
+
+### O que não funcionou ou merece atenção
+
+1. **Requisitos sem validação.** Todos os 14 RNFs têm fonte IA, sem revisão registrada pelo time ou pelas personas.
+2. **Metas pouco mensuráveis.** Só RNF01, RNF02 e RNF12 têm meta numérica.
+3. **Sobreposição entre RNFs.** RNF01 e RNF06 (usabilidade e acessibilidade), RNF02 e RNF14 (desempenho e escalabilidade), RNF03 e RNF04, RNF05 e RNF11, RNF07 e RNF13, RNF08 e RNF09 tratam de assuntos próximos.
+4. **Renumeração que gerou colisão de IDs.** RF01, RF02, RF04, RF05 e RF07 passaram a designar histórias diferentes da v1.
+5. **Escopo sumiu sem decisão.** Histórico de Descartes, Opção de Descarte e Rotas no Mapa não reaparecem em nenhum artefato posterior.
+6. **Descuido de revisão.** Há erros de digitação nos títulos dos cenários (Acessiblidade, Refente).
+
+### Ações
+
+| # | Ação | Métrica de sucesso |
+| --- | --- | --- |
+| 3.1 | Registrar se Histórico de Descartes, Opção de Descarte e Rotas no Mapa foram adiados ou descartados | Decisão escrita no backlog |
+| 3.2 | Revisar os RNFs com o time e ao menos uma persona antes de refinar | Revisão registrada em cada RNF |
+| 3.3 | Corrigir os títulos e a nomenclatura dos cenários BDD | Cenários sem erros e com IDs corretos |
+
+---
+
+## 2. Sprint 4 – Refinamento (v3) e arquitetura inicial
+
+### O que funcionou bem
+
+- **Consolidação dos RNFs.** Os 14 requisitos viraram 7 histórias, eliminando as sobreposições da Sprint 3.
+- **Metas verificáveis.** WCAG 2.1 AA, TTFB abaixo de 800 ms, SLA de 99,5%, RPO de 24 h, RTO de 4 h e cobertura de testes de 70% dão critérios objetivos para testar.
+- **Foco no que sustenta o MVP.** A única história funcional refinada foi o RF06, e as duas éticas foram privacidade no registro e imparcialidade no mapa. Isso reflete as prioridades das personas.
+- **Arquitetura-alvo desenhada.** O SeedBase mostra serviços, bancos e eventos separados por responsabilidade (busca, capacidade, registro e conteúdo).
+
+### O que não funcionou ou merece atenção
+
+1. **Critérios de aceitação vazios.** Nenhuma das 10 histórias da v3 tem critério preenchido, então não há régua objetiva para a Review.
+2. **ID trocado.** A privacidade no registro aparece como SE10, mas o código correto no catálogo é SE24.
+3. **RNF12 ficou de fora.** Confiabilidade das Informações não foi refinado, embora seja uma das maiores preocupações de Gemilson e Cláudia.
+4. **Metas sem viabilidade.** 1.000 usuários simultâneos, SLA de 99,5%, AES-256 e OAuth 2.0 não passaram por estimativa de esforço para uma equipe de cinco pessoas.
+5. **Decisão arquitetural em aberto.** A v3 diz microsserviços **ou** monólito com Clean Architecture, e o SeedBase mostra microsserviços. A pergunta só foi resolvida na Sprint 5, com o monólito modular, sem registro da mudança.
+6. **Mais navegadores para testar.** A v3 inclui Safari, que não estava na lista de navegadores da Sprint 3.
+
+### Ações
+
+| # | Ação | Métrica de sucesso |
+| --- | --- | --- |
+| 4.1 | Preencher os critérios de aceitação das 10 histórias da v3 em Gherkin | 10 de 10 histórias com critério |
+| 4.2 | Corrigir os IDs da v3 (por exemplo, SE10 para SE24) e incluir o RNF12 | Nenhum ID divergente do catálogo |
+| 4.3 | Classificar cada meta técnica por esforço e decidir quais entram como meta e quais viram desejo | Tabela de metas com esforço e decisão |
+
+---
+
+## 3. Sprint 5 – Núcleo do MVP
+
+### O que funcionou bem
+
+- **Entrega do que é essencial.** Os 6 itens essenciais (50 pontos) e o desejável (3 pontos) foram concluídos. No total, 58 dos 68 pontos planejados (85%).
+- **Estimativa com justificativa.** O Planning Poker registrou o motivo de cada pontuação e manteve a prioridade do cliente em três níveis.
+- **Arquitetura rastreável.** O UML liga cada módulo a requisitos (RF06, RF09, RF10, RNF03, RF08, RNF05), e o padrão State com o evento CapacityFull implementa o cenário BDD de redirecionamento.
+- **Imparcialidade no domínio.** A Ordenação Imparcial (SE23) virou componente próprio.
+- **Decisão arquitetural coerente com a equipe.** O monólito modular reduz a complexidade que os microsserviços teriam para cinco pessoas.
+- **Decisões baseadas em usuários.** O protótipo já aplica faixas de situação em vez de números (SE12) e rotula dados de demonstração (SE16).
+
+### O que não funcionou ou merece atenção
+
+1. **Terceira numeração dos requisitos.** O Planning Poker chama de RF09 o que a v2 chama de RF07 e o RF07 original era Rotas no Mapa. RF10, RF11, RF12 e RF08 também têm correspondentes diferentes na v2.
+2. **Item grande demais.** O RF09, com 13 pontos, concentra boa parte do risco da sprint e deveria ser quebrado. Também não havia velocidade histórica para calibrar os 68 pontos planejados. A velocidade medida foi de 58.
+3. **Requisitos em conflito.** O registro deve ser anônimo (RF11 e SE24), mas o protótipo pede login. A proteção contra falsos registros (SE03) precisa de algum controle que não quebre o anonimato.
+4. **Arquitetura desatualizada.** RF03 e RF12 foram implementados sem módulo correspondente no UML, Registry e Content saíram do desenho sem registro, e RF11 e RNF13 ficaram pendentes.
+5. **Itens da v3 fora do escopo.** WCAG AA completo, escalabilidade, cobertura de testes e AES-256 não entraram, sem decisão sobre onde ficam.
+6. **Acessibilidade implementada, mas não validada.** O protótipo tinha texto pequeno e cinza. Para o WCAG 2.1 AA, o contraste mínimo é 4,5:1 para texto normal.
+7. **Risco do fallback SQLite.** Ele muda o algoritmo de distância e o desempenho, e não há critério para escolher entre PostGIS e SQLite.
+8. **Papéis indefinidos.** No README, todos os integrantes estão com responsabilidade "A definir" e sem link de perfil.
+9. **Inconsistências de documentação.** Gepeto aparece como Cooperativa/recicladora nas personas e como Responsável por ponto de coleta na entrevista. Há variações de nome (Gepeto e Gepeto da Silva, Cláudia Moraes e Cláudia de Moraes) e o typo "Mêdia".
+10. **Protótipo sem verificação, comprovante e custos.** O selo de verificação (SE13), o comprovante (SE20) e a informação de custos (SE07) não aparecem, e a tela afirma "Gratuito para cidadãos" sem condições.
+
+### Ações
+
+| # | Ação | Métrica de sucesso |
+| --- | --- | --- |
+| 5.1 | Criar matriz de rastreabilidade (ID do Planning, v1, v2, v3, SE, cenário BDD e módulo) e padronizar IDs | 100% dos itens da Sprint 6 com ID único em todos os documentos |
+| 5.2 | Escrever a Definition of Done (código revisado, testes com 70% no domínio, demonstração, checagem de acessibilidade, responsividade em Chrome, Firefox, Edge e Safari) | Documento aprovado pelo time |
+| 5.3 | Quebrar o RF09 em itens de até 8 pontos: proximidade, filtro por material, ordenação imparcial e integração com o mapa | Nenhum item acima de 8 pontos |
+| 5.4 | Usar os 58 pontos da Sprint 5 como velocidade de referência e limitar o compromisso da Sprint 6 a ela | Compromisso da Sprint 6 de até 58 pontos e velocidade registrada a cada sprint |
+| 5.5 | Registrar ADR da arquitetura (monólito modular, destino de Registry e Content, regra para PostGIS ou SQLite) e atualizar o UML com RF03 e RF12 | 1 ADR por decisão e UML alinhado ao código |
+| 5.6 | Decidir o modelo de registro anônimo com proteção contra abuso (UUID anônimo, limite de taxa, verificação de automação) e ajustar o protótipo | Decisão documentada e história ajustada |
+| 5.7 | Decidir onde ficam os itens da v3 fora da Sprint 5 (critério de Definição de Pronto ou item futuro) | Cada item com destino definido |
+| 5.8 | Auditar contraste, tamanho de fonte e navegação por teclado no protótipo e na build | Contraste mínimo de 4,5:1 e navegação completa por teclado |
+| 5.9 | Definir papéis (por exemplo, dono por módulo: busca, capacidade, segurança, frontend, registro e conteúdo) e atualizar o README | Tabela do README preenchida |
+| 5.10 | Reapresentar a build às três personas e registrar o feedback | Uma sessão realizada, com feedback anexado |
+
+---
+
+## 4. Padrões que atravessam as sprints
+
+| Padrão | Sprint 3 | Sprint 4 | Sprint 5 |
+| --- | --- | --- | --- |
+| IDs inconsistentes entre documentos | v2 renumera RF01 a RF07 | SE10 no lugar de SE24 | Terceira numeração no Planning Poker |
+| Critérios de aceitação fracos ou ausentes | 11 de 14 RNFs sem meta numérica | 10 de 10 histórias sem critério | Itens sem Definição de Pronto explícita |
+| Decisões sem registro | Três histórias da v1 somem | Microsserviços ou monólito em aberto | Mudança para monólito e saída de Registry e Content |
+| Validação com usuários | RNFs sem revisão | Sem validação registrada | Feedback das personas ainda não incorporado |
+
+## 5. Start, Stop, Continue
+
+| Começar | Parar | Continuar |
+| --- | --- | --- |
+| Matriz de rastreabilidade única, Definição de Pronto e critérios em Gherkin antes de planejar | Reaproveitar IDs com significados diferentes entre documentos | Estimar com Planning Poker e justificar |
+| Medir velocidade e usar como limite de compromisso | Planejar itens maiores que 8 pontos sem quebrar | Ligar arquitetura a requisitos e cenários BDD |
+| Registrar decisões de escopo e arquitetura em ADRs | Mudar escopo ou arquitetura sem registrar a razão | Validar com as personas |
+| Testar acessibilidade e desempenho em aparelho simples | Tratar protótipo como prova de acessibilidade | Priorizar privacidade e transparência |

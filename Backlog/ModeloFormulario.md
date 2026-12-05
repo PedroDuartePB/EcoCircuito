@@ -8,23 +8,23 @@ Instruções: Preencha os campos com base em entrevistas, observações, pesquis
 
 ### Perfil / Categoria
 
-[] Cidadão / Usuário final
-[] Responsável por ponto de coleta
-[] Cooperativa / Recicladora
-[] Transportador / Operador logístico
-[] Gestor público / Órgão fiscalizador
-[] Empresa / Organização parceira
-[] Outro
+[ ] Cidadão / Usuário final\
+[ ] Responsável por ponto de coleta\
+[ ] Cooperativa / Recicladora\
+[ ] Transportador / Operador logístico\
+[ ] Gestor público / Órgão fiscalizador\
+[ ] Empresa / Organização parceira\
+[ ] Outro
 
 ### Nível de interesse
-[] Baixo
-[] Médio
-[] Alto
+[ ] Baixo\
+[ ] Médio\
+[ ] Alto
 
 ### Influência
-[] Baixo
-[] Médio
-[] Alto
+[ ] Baixo\
+[ ] Médio\
+[ ] Alto
 
 ## Detalhamento
 ### Perfil e contexto
