@@ -1,0 +1,51 @@
+%% PROPOSTA v3 (Pré-Fase 1 — pendente validação da equipe)
+%% Preserva Backlog/UML/UML.png e docs/architecture/diagram.mmd da Fase 0 sem sobrescrever originais.
+flowchart TB
+    Anon([Visitante anônimo])
+    Cit([Cidadão cadastrado - CITIZEN opcional])
+    Mgr([Responsável - POINT_MANAGER])
+    Adm([Administrador - ADMIN])
+
+    UI[React SPA / TypeScript<br/>Mobile-first + Alto Contraste]
+    Proxy[Reverse Proxy / Mesma Origem]
+    API[FastAPI API / BFF<br/>REST + Validação + Cookies HttpOnly + CSRF]
+
+    Auth[Auth Module<br/>JWT curto + Refresh rotativo + RBAC]
+    Cap[Capacity Module<br/>State + Ownership + Outbox]
+    Search[Search Module<br/>GeoSearch PostGIS + Ranking neutro]
+    Registry[Registry Module<br/>Descarte anônimo + Vínculo opcional]
+    Edu[Education Module<br/>Cartilhas revisadas]
+    Broker[Event Broker interno<br/>Outbox transacional]
+
+    Anon --> UI
+    Cit --> UI
+    Mgr --> UI
+    Adm --> UI
+    UI --> Proxy --> API
+
+    API --> Auth
+    API --> Cap
+    API --> Search
+    API --> Registry
+    API --> Edu
+
+    subgraph PG[PostgreSQL 16 + PostGIS - única instância física / 6 schemas]
+      direction LR
+      A[(schema auth<br/>users, auth_sessions)]
+      L[(schema location<br/>Location DB lógico)]
+      G[(schema geo<br/>GeoDB lógico: views/consultas)]
+      R[(schema registry<br/>disposal_records SEM user_id<br/>+ citizen_disposal_links opcional)]
+      E[(schema education<br/>education_articles)]
+      S[(schema shared<br/>outbox_events, audit_log)]
+      G -->|lê estado confirmado| L
+    end
+
+    Auth --> A
+    Cap -->|ACID + audit| L
+    Cap -->|mesmo commit| S
+    Search -->|ST_DWithin / ST_Distance| G
+    Registry --> R
+    Edu --> E
+    S --> Broker
+    Broker -.->|CapacityFull| Cap
+    Broker -.->|Futuro pós-MVP: confirmação física| FutureRewards[Evolução futura: Recompensas<br/>FORA DO MVP]
