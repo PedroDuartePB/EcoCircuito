@@ -329,11 +329,32 @@ def test_new_point_request_lifecycle_stays_draft_until_verified(
     assert patch_cap.status_code == 200
 
 
+def _snapshot_non_test_users(db_url: str) -> list[tuple[object, ...]]:
+    """Captura snapshot imutável das contas fora do escopo isolado deste módulo."""
+    engine = create_db_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(
+                text(
+                    "SELECT id, email, role, active, deleted_at, updated_at "
+                    "FROM auth.users "
+                    "WHERE lower(email) NOT LIKE :pattern "
+                    "ORDER BY id"
+                ),
+                {"pattern": TEST_REQ_EMAIL_PATTERN},
+            ).all()
+            return [tuple(row) for row in rows]
+    finally:
+        engine.dispose()
+
+
 def test_link_existing_request_rbac_idor_rejection_and_concurrency(
     req_app: FastAPI,
     safe_request_scope: tuple[str, list[UUID], list[UUID]],
 ) -> None:
     db_url, created_point_ids, created_request_ids = safe_request_scope
+    non_test_users_before = _snapshot_non_test_users(db_url)
+
     mgr1_email = _provision_test_user(
         db_url,
         email="gestor1.link@it-req.ecocircuito.local",
@@ -499,25 +520,5 @@ def test_link_existing_request_rbac_idor_rejection_and_concurrency(
     assert "Vínculo não comprovado" in mgr2_reqs[0]["review_note"]
     assert mgr2_client.get("/api/v1/manager/points").json() == []
 
-    # Verifica explicitamente preservação das contas manuais existentes em ecocircuito_test
-    engine = create_db_engine(db_url)
-    try:
-        with engine.connect() as conn:
-            emails = {
-                row[0]
-                for row in conn.execute(
-                    text(
-                        "SELECT email FROM auth.users WHERE email IN ("
-                        "'cidadao.teste@example.com', 'admin.teste@example.com', "
-                        "'gestor.teste@example.com'"
-                        ")"
-                    )
-                ).all()
-            }
-            assert {
-                "cidadao.teste@example.com",
-                "admin.teste@example.com",
-                "gestor.teste@example.com",
-            }.issubset(emails)
-    finally:
-        engine.dispose()
+    # Verifica preservação das contas não pertencentes ao teste (snapshot pode ser vazio no CI)
+    assert _snapshot_non_test_users(db_url) == non_test_users_before
