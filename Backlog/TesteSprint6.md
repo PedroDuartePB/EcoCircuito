@@ -20,11 +20,11 @@
 | :--- | :--- | :--- | :--- |
 | **RF11 / SE24** | Privacidade no Registro e Vinculação Opcional (ECO + CLM) *(Carry-over)* | Essencial | **5** *(mantido da Sprint 5; validar alinhamento com protocolo ECO/CLM)* |
 | **RNF13** | Backup Automatizado e Recuperação de Dados *(Carry-over)* | Essencial | **5** *(rotação automática, restauração ensaiada e validação RPO/RTO)* |
-| **RNF10** | Cobertura de Testes (≥ 70%) e Alinhamento de Migrations | Essencial | **[A definir — sug. 5]** *(configuração de `pytest-cov`/Vitest coverage e sincronização Alembic)* |
-| **SE14** | Confiabilidade e Alerta de Dados Desatualizados | Alta | **[A definir — sug. 5]** *(sinalização automática de dado antigo e reporte de divergência)* |
-| **SE03 / RF04 v2** | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Alta | **[A definir — sug. 5]** *(revisão documental + validação funcional dos limites e conferência)* |
-| **RF06 / SE15** | Gestão de Solicitações e Sugestão Pública de Pontos (`DRAFT`) | Média | **[A definir — sug. 3]** *(formalização no backlog e validação do fluxo gestor → admin)* |
-| **SE13 / SE06 / SE17 / SE20** | Verificação Documental, Contestação, Denúncia e Destinação | Média / Baixa *(Backlog futuro se exceder capacidade)* | **[A definir — sug. 8]** *(avaliar entrada parcial ou mover para backlog futuro conforme capacidade dos 7 dias)* |
+| **RNF10** | Cobertura de Testes (≥ 70%) e Alinhamento de Migrations | Essencial | **5** *(configuração de `pytest-cov`/Vitest coverage e sincronização Alembic)* |
+| **SE14** | Confiabilidade e Alerta de Dados Desatualizados | Alta | **5** *(sinalização automática de dado antigo e reporte de divergência)* |
+| **SE03 / RF04 v2** | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Alta | **5** *(revisão documental + validação funcional dos limites e conferência)* |
+| **RF06 / SE15** | Gestão de Solicitações e Sugestão Pública de Pontos (`DRAFT`) | Média | **3** *(formalização no backlog e validação do fluxo gestor → admin)* |
+| **SE13 / SE06 / SE17 / SE20** | Verificação Documental, Contestação, Denúncia e Destinação | Média / Baixa *(Backlog futuro se exceder capacidade)* | **8** *(avaliar entrada parcial ou mover para backlog futuro conforme capacidade dos 7 dias)* |
 
 #### 4. Sprint 6 – Consolidação do Backlog, Confiabilidade e Homologação
 
