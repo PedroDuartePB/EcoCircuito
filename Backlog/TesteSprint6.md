@@ -11,3 +11,80 @@
 | **SE03 / RF04 v2** *(Ampliação)* | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Como responsável por ponto de coleta, quero registrar descartes multimateriais com cotas/unidades configuradas e confirmar entregas presencialmente, evitando abusos e registros falsos. | **CA01 (Limites e Cotas):** Dado um descarte com múltiplos materiais (ADR-015), quando o cidadão ou gestor registrar o envio, então o sistema deve validar as cotas e limites configurados.<br />**CA02 (Conferência Presencial):** Dado um protocolo pendente, quando o gestor realizar a conferência presencial no painel, então o status do descarte deve ser atualizado e o registro protegido contra envios automatizados repetidos. | ÉTICA / FUNCIONAL |
 | **RF06 / SE15** *(Ampliação)* | Gestão de Solicitações e Sugestão Pública de Pontos | Como cidadão ou gestor, quero sugerir novos pontos de coleta e enviar solicitações administrativas de capacidade/horários, mantendo a aprovação controlada pelo administrador. | **CA01 (Sugestão em DRAFT):** Dado que um cidadão envia uma sugestão pública de novo ponto, quando um administrador aprovar a triagem inicial, então o ponto deve iniciar no status `DRAFT` até revisão final antes da publicação.<br />**CA02 (Solicitações de Gestor):** Dado um gestor autenticado, quando solicitar alteração de ponto ou capacidade ao administrador, então a solicitação deve ficar rastreável no painel administrativo. | FUNCIONAL / ÉTICA |
 | **SE13 / SE06 / SE17 / SE20** *(Escopo de Evolução / Pendências)* | Verificação Documental, Contestação, Denúncia e Destinação Final | Como cidadão e responsável, quero fluxo documental de verificação, canal de contestação/denúncia com direito de resposta e comprovação da destinação final dos resíduos. | **CA01 (Contestação e Direito de Resposta):** Dado um registro contestado ou uma denúncia protocolada, quando estiver em apuração, então não deve ser exibido como confirmado e o responsável deve poder registrar resposta sem acessar a identidade do denunciante.<br />**CA02 (Destinação e Idoneidade):** Dado um ponto verificado, quando houver comprovação documental de licença ou destinação final, então o sistema deve exibi-la sem expor dados pessoais; na ausência, deve indicar que ainda não foi verificada. | ÉTICA |
+
+### Planejamento da Sprint 6 - Planning Poker (Duração: 7 dias)
+
+> **Critério de seleção:** Priorização dos *carry-overs* da Sprint 5 (`RF11` e `RNF13`), fechamento de pendências críticas identificadas na análise estática (`RNF10`, `SE14`, alinhamento de migrations e homologação ponta a ponta) e consolidação das ampliações já iniciadas no código (`SE03/RF04 v2`, `RF06/RF15`). A velocidade de ~58 SP da Sprint 5 não foi adotada como teto automático devido à duração reduzida de 7 dias da Sprint 6.
+
+| ID da User Story | Nome / Tema | Prioridade | Story Point (Planning Poker) |
+| :--- | :--- | :--- | :--- |
+| **RF11 / SE24** | Privacidade no Registro e Vinculação Opcional (ECO + CLM) *(Carry-over)* | Essencial | **5** *(mantido da Sprint 5; validar alinhamento com protocolo ECO/CLM)* |
+| **RNF13** | Backup Automatizado e Recuperação de Dados *(Carry-over)* | Essencial | **5** *(rotação automática, restauração ensaiada e validação RPO/RTO)* |
+| **RNF10** | Cobertura de Testes (≥ 70%) e Alinhamento de Migrations | Essencial | **[A definir — sug. 5]** *(configuração de `pytest-cov`/Vitest coverage e sincronização Alembic)* |
+| **SE14** | Confiabilidade e Alerta de Dados Desatualizados | Alta | **[A definir — sug. 5]** *(sinalização automática de dado antigo e reporte de divergência)* |
+| **SE03 / RF04 v2** | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Alta | **[A definir — sug. 5]** *(revisão documental + validação funcional dos limites e conferência)* |
+| **RF06 / SE15** | Gestão de Solicitações e Sugestão Pública de Pontos (`DRAFT`) | Média | **[A definir — sug. 3]** *(formalização no backlog e validação do fluxo gestor → admin)* |
+| **SE13 / SE06 / SE17 / SE20** | Verificação Documental, Contestação, Denúncia e Destinação | Média / Baixa *(Backlog futuro se exceder capacidade)* | **[A definir — sug. 8]** *(avaliar entrada parcial ou mover para backlog futuro conforme capacidade dos 7 dias)* |
+
+#### 4. Sprint 6 – Consolidação do Backlog, Confiabilidade e Homologação
+
+##### Meta (proposta)
+Alinhar o Backlog oficial às evoluções já implementadas no repositório, concluir os *carry-overs* da Sprint 5 (`RF11` e `RNF13`), comprovar a cobertura de testes (`RNF10`), implementar os alertas de confiabilidade (`SE14`) e realizar a homologação funcional ponta a ponta em ambiente real.
+
+##### Escopo planejado
+A Sprint 6 foi planejada para **7 dias**, considerando a análise estática do repositório como linha de base e evitando comprometer automaticamente a velocidade da Sprint 5 (58 SP).
+
+| Prioridade | Itens selecionados | Observação de partida (Análise Estática) |
+| :--- | :--- | :--- |
+| Essencial | RF11/SE24, RNF13, RNF10 | `RF11` e `RNF13` vieram da Sprint 5; `RNF10` exige medição real de cobertura (≥ 70%) |
+| Alta | SE14, SE03 / RF04 v2 | `SE14` possuía apenas `updatedAt`; `RF04 v2` e `SE03` ampliados via ADR-015 |
+| Média | RF06 / SE15 | Sugestão pública iniciando em `DRAFT` e solicitações gestor → admin |
+
+##### Status por item *(Atualizar na cerimônia de Review)*
+
+| ID | Item | SP | Evidência de entrega / homologação | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| RF11 / SE24 | Privacidade no registro e vínculo ECO + CLM | 5 | [Descrever validação em ambiente real] | [Concluído / Parcial / Pendente] |
+| RNF13 | Backup automatizado e restauração | 5 | [Anexar log de backup diário e teste de restore] | [Concluído / Parcial / Pendente] |
+| RNF10 | Cobertura ≥ 70% e migrations sincronizadas | [SP] | [Informar % medido pelo `pytest-cov` e Vitest + revisão Alembic no banco `ecocircuito`] | [Concluído / Parcial / Pendente] |
+| SE14 | Alerta de dado desatualizado e reporte | [SP] | [Demonstrar sinalização visual e notificação de divergência] | [Concluído / Parcial / Pendente] |
+| SE03 / RF04 v2 | Conferência presencial, cotas e anti-abuso | [SP] | [Demonstrar fluxo multimaterial e conferência presencial] | [Concluído / Parcial / Pendente] |
+| RF06 / SE15 | Sugestões (`DRAFT`) e solicitações ao admin | [SP] | [Demonstrar fluxo completo até aprovação] | [Concluído / Parcial / Pendente] |
+
+##### Situação da Qualidade e Testes
+* **Baseline herdado da análise estática:** 45 casos unitários (Pytest) e 29 de integração no backend (`ecocircuito_test`); 64 declarações `it`/`it.each` (71 casos relatados) no frontend.
+* **Resultado após Sprint 6:** [Preencher com percentual de cobertura medido, resultado do ensaio E2E em navegador real e confirmação de que o banco principal `ecocircuito` está na mesma revisão Alembic que `ecocircuito_test`].
+
+##### Pendências remanescentes (se houver)
+* [Listar itens não concluídos, como verificação documental de licenças (`SE13`), contestação formal (`SE06`), canal de denúncia (`SE17`), destinação final (`SE20`), validação formal por especialista (`SE22`) ou testes de carga (`RNF14`)].
+
+##### Roteiro de demonstração
+1. **Fluxo cidadão completo (Busca e Educação):** Buscar ponto com filtro por material, verificar selo/data de atualização (`SE14`) e consultar orientações ambientais.
+2. **Registro anônimo e vínculo opcional (`RF11 / SE24`):** Registrar descarte multimaterial gerando protocolo ECO sem login e vincular opcionalmente via credencial CLM.
+3. **Painel do gestor e conferência presencial (`RF06` e `RF04 v2`):** Atualizar capacidade, conferir protocolo presencialmente e enviar solicitação ao administrador.
+4. **Painel administrativo (`SE15` e módulo de pontuação):** Revisar sugestão pública de ponto (`DRAFT`), gerenciar horários/limites e demonstrar o estado do módulo de pontuação (inativo por padrão, se aplicável).
+5. **Recuperação de dados (`RNF13`):** Apresentar evidência do backup automatizado e do ensaio de restauração.
+
+#### 4. Sprint 6 – Alinhamento, Qualidade e Encerramento do Ciclo
+
+##### O que funcionou bem
+* **Diagnóstico por análise estática antes do planejamento.** O levantamento comparando código, migrations, testes e `Backlog/` evitou retrabalho e expôs funcionalidades já implementadas (ADRs 013, 014 e 015) que não constavam nas User Stories.
+* **Cautela na definição de escopo.** Reconhecer que a velocidade da Sprint 5 (58 SP) não deveria ser replicada automaticamente em uma sprint de 7 dias reduziu o risco de supercomprometimento.
+* **Distinção entre implementação e homologação.** Ficou claro para o time que testes isolados com banco de teste (`ecocircuito_test`) ou mocks de frontend não substituem o ensaio funcional ponta a ponta.
+* *[Adicionar outros pontos positivos observados pelo time durante os 7 dias da Sprint 6].*
+
+##### O que não funcionou ou merece atenção
+1. **Descompasso entre código e documentação.** Evoluções importantes (conta opcional, ECO + CLM, multimaterial, pontuação e sugestões) surgiram no código e nas ADRs sem atualização simultânea em `UserStories.md` e `PlaningPoker.md`.
+2. **Lacunas de verificação de RNFs.** A ausência inicial de medição de cobertura (`pytest-cov` / Vitest coverage), de testes automatizados em navegadores reais (`RNF11`) e de ensaio de backup/restore (`RNF13`) dificultou a comprovação objetiva das metas da v3.
+3. **Divergência de ambiente local.** A diferença de versão Alembic entre o banco de testes (`0011`) e o banco principal (`0001`) mostrou risco operacional em testes manuais.
+4. **Limitações funcionais remanescentes.** Pendências como fluxo documental de licenças (`SE13`), contestação formal (`SE06`), denúncias com direito de resposta (`SE17`), comprovação de destinação final (`SE20`) e validação empírica com usuários/especialistas (`SE22`) exigem atenção contínua.
+5. *[Registrar eventuais impedimentos ocorridos durante a execução da Sprint 6].*
+
+##### Ações
+
+| # | Ação | Métrica de sucesso |
+| :--- | :--- | :--- |
+| 6.1 | Manter `UserStories.md` e `PlaningPoker.md` sincronizados a cada nova ADR ou PR de funcionalidade | 100% das PRs com referência a ID oficial do Backlog |
+| 6.2 | Exigir relatório de cobertura (`pytest-cov` e Vitest) e revisão de migrations igualada entre `ecocircuito` e `ecocircuito_test` antes da Review | Cobertura ≥ 70% registrada no CI e bancos na mesma revisão Alembic |
+| 6.3 | Executar checklist de homologação ponta a ponta em ambiente ativo (não apenas mocks) antes de marcar item como concluído | Ata da Review com evidência de execução real |
+| 6.4 | Planejar em ciclo futuro a validação empírica com as personas e especialistas ambientais (`SE22`) | Sessão de validação registrada no repositório |
