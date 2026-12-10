@@ -81,6 +81,122 @@
 | 5.4 | Atualizar o UML com os módulos Registry e Content, os IDs vigentes e a decisão sobre PostGIS | Diagrama revisado no repositório |
 | 5.5 | Versionar a suíte de testes e publicar o relatório de cobertura no repositório | Cobertura de domínio ≥ 70% registrada |
 
+## 1. Checklist de Aceite (Definition of Done - DoD) por User Story
+
+### RF07 — Imparcial no Mapa (13 Story Points | Ética)
+*Critérios de Aceitação: CA01 (Filtro e Ordenação Neutra), CA02 (Sem Resultados Compatíveis)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Filtra pontos compatíveis por tipo de resíduo e ordena estritamente por critérios objetivos (capacidade disponível e menor distância geográfica via PostGIS `ST_DistanceSphere`), sem privilégio comercial (`search/infrastructure/repositories.py`).
+  * [x] **CA02:** Quando não há pontos compatíveis no raio/filtro selecionado, exibe mensagem informativa clara e oferece ajustes de busca sem inventar pontos fictícios (`CollectionPointsSection.tsx`).
+* **Qualidade Técnica e TDD:**
+  * [x] Testes unitários implementados e aprovados (`test_search_domain_unit.py`).
+  * [x] Testes de integração em PostgreSQL/PostGIS real aprovados (`test_geospatial_search_rio_tinto_postgis_ordering_filters_and_privacy`).
+  * [x] Testes de interface (Vitest + RTL) aprovados (`phase3_search_and_suggestions.test.tsx`, `security_and_ux.test.tsx`).
+  * [x] Lint e tipagem estrita aprovados (`ruff`, `mypy --strict`, `tsc`, `eslint`).
+  * [ ] Relatório percentual de cobertura (`pytest-cov` / `@vitest/coverage-v8`) gerado e validado ≥ 70%.
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de execução manual E2E registrada em navegador real conectado ao banco principal sincronizado (`0011`).
+
+---
+
+### RF06 — Gerenciamento de Capacidade (8 Story Points | Funcional)
+*Critérios de Aceitação: CA01 (Atualização para Lotado e Redirecionamento), CA02 (Valor Inválido)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Atualização do volume de armazenamento altera imediatamente o status para `"Lotado"` (100%) e reflete na busca pública, priorizando outros pontos disponíveis na região (`capacity/application/use_cases.py` + evento outbox).
+  * [x] **CA02:** Valores negativos ou inválidos são bloqueados e rejeitados com mensagem de erro (`test_capacity_validation_rejects_invalid_numbers_zero_and_negatives`).
+* **Qualidade Técnica e TDD:**
+  * [x] Testes unitários implementados e aprovados (`test_capacity_domain_unit.py` — 6 testes).
+  * [x] Testes de integração com concorrência e bloqueio rígido aprovados (`test_phase2_capacity.py`).
+  * [x] Testes de frontend do painel do gestor aprovados (`capacity_dashboards.test.tsx` — `ManagerDashboard` e `PointCapacityEditor`).
+  * [x] Lint e tipagem estrita aprovados (`ruff`, `mypy --strict`, `tsc`, `eslint`).
+  * [ ] Relatório percentual de cobertura (`pytest-cov` / `@vitest/coverage-v8`) gerado e validado ≥ 70%.
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de execução manual E2E registrada em navegador real conectado ao banco principal sincronizado (`0011`).
+
+---
+
+### RF01 — Consulta de Materiais Aceitos (5 Story Points | Funcional)
+*Critérios de Aceitação: CA01 (Exibição de Listas Compatíveis e Incompatíveis), CA02 (Ponto Inexistente)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Ao consultar os detalhes de um ponto de coleta, o modal/painel exibe separadamente os materiais aceitos cadastrados para o estabelecimento (`CollectionPointDetailsModal.tsx`, `CollectionPointCard.tsx`).
+  * [x] **CA02:** Consulta a identificador de ponto inexistente/inválido retorna erro controlado (`404` / not found) sem expor detalhes internos.
+* **Qualidade Técnica e TDD:**
+  * [x] Testes unitários e de integração aprovados (`test_phase3_search_and_suggestions.py`).
+  * [x] Testes de frontend e regressão do catálogo de materiais aprovados (`materials_loop_regression.test.tsx` — 6 testes).
+  * [x] Lint e tipagem estrita aprovados (`ruff`, `mypy --strict`, `tsc`, `eslint`).
+  * [ ] Relatório percentual de cobertura (`pytest-cov` / `@vitest/coverage-v8`) gerado e validado ≥ 70%.
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de execução manual E2E registrada em navegador real conectado ao banco principal sincronizado (`0011`).
+
+---
+
+### RNF03 — Segurança das Senhas e Controle de Acesso (8 Story Points | Não-Funcional)
+*Critérios de Aceitação: CA01 (Armazenamento Seguro e Login Válido), CA02 (Bloqueio de Acesso Não Autorizado)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Senhas armazenadas com hash **Argon2id** com salt dinâmico (`auth/infrastructure/security.py`), nunca em texto puro; login válido emite token JWT e cookies seguros (`HttpOnly` / CSRF).
+  * [x] **CA02:** Rotas privadas (`/gestor`, `/admin` e endpoints de gestão de capacidade) bloqueiam acesso anônimo ou de perfil `CITIZEN` via RBAC (`ProtectedRoute.tsx` e `auth/presentation/dependencies.py`).
+* **Qualidade Técnica e TDD:**
+  * [x] Testes unitários de segurança aprovados (`test_auth_security_unit.py` — 9 testes cobrindo Argon2id, JWT, expiração, CSRF e rate limit).
+  * [x] Testes de integração de autenticação, rotação de refresh token e RBAC aprovados (`test_phase1_auth.py` — 8 testes).
+  * [x] Testes de integração frontend aprovados (`auth_integration.test.tsx`, `routing_and_pages.test.tsx`, `client.test.ts`).
+  * [x] Lint e tipagem estrita aprovados (`ruff`, `mypy --strict`, `tsc`, `eslint`).
+  * [ ] Relatório percentual de cobertura (`pytest-cov` / `@vitest/coverage-v8`) gerado e validado ≥ 70%.
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de execução manual E2E registrada em navegador real conectado ao banco principal sincronizado (`0011`).
+
+---
+
+### RF02 — Acessibilidade e Desempenho (8 Story Points | Não-Funcional)
+*Critérios de Aceitação: CA01 (Ativação do Modo Alto Contraste), CA02 (Carregamento Leve)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Modo `"Alto Contraste"` (`ContrastToggle.tsx`, `data-contrast="high"`, tokens WCAG 2.1 AA ≥ 4.5:1 em `tokens.css`) e modais acessíveis (`AccessibleModal.tsx` com fechamento via `Escape` e atributos ARIA) implementados.
+  * [x] **CA02:** Carregamento leve otimizado com deduplicação de chamadas de catálogo (`materialsCatalogStore.ts`) e fallback honesto sem travamento em conexões instáveis.
+* **Qualidade Técnica e TDD:**
+  * [x] Testes automatizados de contraste WCAG 2.1 AA e atributos ARIA aprovados (`App.test.tsx`, `security_and_ux.test.tsx`).
+  * [x] Lint e tipagem estrita aprovados (`tsc`, `eslint`).
+  * [ ] Medição formal de tempo de carregamento (< 3s em 3G/4G) e peso de bundle documentada.
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de execução manual E2E registrada em navegador real conectado ao banco principal sincronizado (`0011`).
+
+---
+
+### RNF05 — Responsividade (8 Story Points | Não-Funcional)
+*Critérios de Aceitação: CA01 (Adaptação Mobile-First sem Rolagem Horizontal)*
+
+* **Critérios Funcionais e de Aceitação:**
+  * [x] **CA01:** Layout construído em abordagem Mobile-First (Tailwind CSS + tokens responsivos) adaptando-se de `320px` a `1920px` sem rolagem horizontal (`WorkspaceLayout.tsx`, `Header.tsx`, `CollectionPointsSection.tsx`).
+* **Qualidade Técnica e TDD:**
+  * [x] Testes de renderização e layout de páginas aprovados (`routing_and_pages.test.tsx`, `App.test.tsx`).
+  * [x] Lint e tipagem estrita aprovados (`tsc`, `eslint`).
+* **Homologação e Entrega:**
+  * [x] Implementado e validado na Sprint 5 / 5.1 (`Status: Concluída (DONE)` no Backlog).
+  * [ ] Evidência formal de inspeção visual multi-viewport (`320px` e `1920px`) e cross-browser (Chrome, Firefox, Edge, Safari) registrada em ata E2E.
+
+---
+
+## 2. Roteiro de Testes de Aceitação (User Stories v4 — Sprint 5.1)
+
+| Caso de Teste | História / CA | Passo a Passo (Ação) | Resultado Esperado | Status |
+| :--- | :---: | :--- | :--- | :---: |
+| **CTA-01** | RF07 (CA01) | Acessar a busca pública e filtrar pontos por um material específico (ex.: `Computadores`). | Exibe apenas pontos compatíveis ordenados objetivamente por disponibilidade de capacidade e menor distância. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-02** | RF07 (CA02) | Filtrar por um material sem pontos compatíveis no raio atual. | Exibe mensagem clara de ausência de resultados e opções para ampliar o raio ou trocar a cidade, sem dados fictícios. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-03** | RF06 (CA01) | Como `POINT_MANAGER`, atualizar a capacidade de um ponto para 100% no `ManagerDashboard`. | Status muda imediatamente para `"Lotado"` e a busca pública passa a priorizar pontos alternativos disponíveis. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-04** | RF06 (CA02) | Tentar enviar um valor de volume negativo ou acima do limite rígido no painel de capacidade. | Sistema rejeita a operação e exibe mensagem de erro sem persistir alteração inválida. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-05** | RF01 (CA01/02) | Abrir os detalhes de um ponto válido na busca e, em seguida, consultar um ID inexistente na API. | Ponto válido exibe materiais aceitos; ID inexistente retorna erro `404` controlado. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-06** | RNF03 (CA01/02) | Autenticar com credenciais válidas de gestor e tentar acessar `/admin` ou `/gestor` sem token ou como `CITIZEN`. | Login válido libera painel via JWT/cookie seguro; acessos não autorizados são bloqueados (401/403). | [x] Automatizado *(Pendente E2E)* |
+| **CTA-07** | RF02 (CA01) | Acionar o botão `"Alto Contraste"` no cabeçalho da aplicação. | Paleta de alto contraste (`data-contrast="high"`, razão ≥ 4.5:1) é aplicada mantendo textos e botões legíveis. | [x] Automatizado *(Pendente E2E)* |
+| **CTA-08** | RNF05 (CA01) | Redimensionar a viewport para `320px` (mobile) e `1920px` (desktop). | Todos os cartões, modais e formulários ajustam-se sem rolagem horizontal ou quebra de layout. | [x] Automatizado *(Pendente E2E)* |
+
 ---
 
 ## 4. Sprint 6 – Alinhamento, Qualidade e Encerramento do Ciclo
