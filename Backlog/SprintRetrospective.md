@@ -1,123 +1,110 @@
-# EcoCircuito – Sprint Retrospective (Sprints 3, 4, 5 e 5.1)
+# EcoCircuito – Sprint Retrospective (Sprints 3, 4, 5, 5.1 e 6)
 
-## 1. Sprint 3 – Requisitos não funcionais e cenários BDD
-
-### O que funcionou bem
-
-- **Cobertura ampla de qualidade.** Os 14 RNFs abrangem usabilidade, desempenho, segurança, disponibilidade, LGPD, manutenibilidade, compatibilidade e escalabilidade.
-- **Cenários que viram histórias.** Os 7 cenários BDD deram origem às histórias da v2, com critérios de aceitação ligados a cada cenário.
-- **Coluna de fonte.** O registro de quem originou cada história (IA, Time ou Ambos) ajuda a rastrear a origem dos requisitos.
-- **Base para a v4.** A v2 virou o padrão de IDs do Planning Poker e dos critérios testáveis da Sprint 5.
-
-### O que não funcionou ou merece atenção
-
-1. **Requisitos sem validação.** Todos os 14 RNFs têm fonte IA, sem revisão registrada pelo time ou pelas personas.
-2. **Metas pouco mensuráveis.** Só RNF01, RNF02 e RNF12 têm meta numérica.
-3. **Sobreposição entre RNFs.** RNF01 e RNF06 (usabilidade e acessibilidade), RNF02 e RNF14 (desempenho e escalabilidade), RNF03 e RNF04, RNF05 e RNF11, RNF07 e RNF13, RNF08 e RNF09 tratam de assuntos próximos.
-4. **Renumeração que gerou colisão de IDs.** RF01, RF02, RF04, RF05 e RF07 passaram a designar histórias diferentes da v1, e as duas versões continuam no mesmo arquivo.
-5. **Escopo sumiu sem decisão.** Histórico de Descartes, Opção de Descarte e Rotas no Mapa não reaparecem em nenhum artefato posterior.
-6. **Descuido de revisão.** Há erros de digitação nos títulos dos cenários (Acessiblidade, Refente).
-
-### Ações
-
-| # | Ação | Métrica de sucesso | Situação na Sprint 5.1 |
-| --- | --- | --- | --- |
-| 3.1 | Registrar se Histórico de Descartes, Opção de Descarte e Rotas no Mapa foram adiados ou descartados | Decisão escrita no backlog | Aberta |
-| 3.2 | Revisar os RNFs com o time e ao menos uma persona antes de refinar | Revisão registrada em cada RNF | Aberta |
-| 3.3 | Corrigir os títulos e a nomenclatura dos cenários BDD | Cenários sem erros e com IDs corretos | Aberta. Os erros continuam no arquivo |
-
----
-
-## 2. Sprint 4 – Refinamento (v3) e arquitetura inicial
+## 1. Sprint 3 – Requisitos e cenários BDD
 
 ### O que funcionou bem
 
-- **Consolidação dos RNFs.** Os 14 requisitos viraram 7 histórias, eliminando as sobreposições da Sprint 3.
-- **Metas verificáveis.** WCAG 2.1 AA, TTFB abaixo de 800 ms, SLA de 99,5%, RPO de 24 h, RTO de 4 h e cobertura de testes de 70% dão critérios objetivos para testar.
-- **Foco no que sustenta o MVP.** A única história funcional refinada foi o RF06, e as duas éticas foram privacidade no registro e imparcialidade no mapa. Isso reflete as prioridades das personas.
-- **Arquitetura-alvo desenhada.** O SeedBase mostra serviços, bancos e eventos separados por responsabilidade (busca, capacidade, registro e conteúdo).
+* **Derivar histórias da v2 a partir dos cenários BDD.** Escrever primeiro a situação do usuário (na rua, no sol, diante da bateria estufada) deu contexto claro para os critérios de aceitação.
+* **Mapear cada cenário para um RF.** Isso deixou explícito como cada cena se relaciona com o backlog.
 
-### O que não funcionou ou merece atenção
+### O que não funcionou
 
-1. **Critérios de aceitação vazios.** Nenhuma das 10 histórias da v3 tem critério preenchido, então não há régua objetiva para a Review.
-2. **ID trocado.** A privacidade no registro aparece como SE10, mas o código correto no catálogo é SE24.
-3. **RNF12 ficou de fora.** Confiabilidade das Informações não foi refinado, embora seja uma das maiores preocupações de Gemilson e Cláudia.
-4. **Metas sem viabilidade.** 1.000 usuários simultâneos, SLA de 99,5%, AES-256 e OAuth 2.0 não passaram por estimativa de esforço para uma equipe de cinco pessoas.
-5. **Decisão arquitetural em aberto.** A v3 diz microsserviços **ou** monólito com Clean Architecture, e o SeedBase mostra microsserviços. A pergunta só foi resolvida na Sprint 5, com o monólito modular, sem registro da mudança.
-6. **Mais navegadores para testar.** A v3 inclui Safari, que não estava na lista de navegadores da Sprint 3.
+1. **Renumerar os códigos na v2 gerou colisão com a v1.** RF01, RF02, RF04, RF05 e RF07 passaram a ter dois significados no mesmo documento.
+2. **Histórias da v1 sumiram sem decisão registrada.** Histórico de descartes (RF04 v1), escolha entre reutilização/doação/reparo/reciclagem (RF05 v1) e rotas no mapa (RF07 v1) deixaram de aparecer sem registro de adiamento ou descarte.
+3. **Critérios dos RNFs sem meta verificável.** Dos 14 RNFs, 11 ficaram só com adjetivos ("simples", "rápido", "consistente").
+4. **Origem não informada nas histórias.** A coluna Fonte diz "IA", "Time" ou "AMBOS", mas não liga as histórias às entrevistas com as personas.
 
 ### Ações
 
-| # | Ação | Métrica de sucesso | Situação na Sprint 5.1 |
-| --- | --- | --- | --- |
-| 4.1 | Preencher os critérios de aceitação das 10 histórias da v3 em Gherkin | 10 de 10 histórias com critério | Parcial. A v4 tem critérios para 4 delas (RF06, SE23 como RF07, RNF04 como RNF03 e RNF11 como RNF05). RNF06 e RNF14 foram absorvidos em parte pelo RF02. SE10, RNF13, RNF10 e RNF09 seguem sem critério |
-| 4.2 | Corrigir os IDs da v3 (por exemplo, SE10 para SE24) e incluir o RNF12 | Nenhum ID divergente do catálogo | Aberta. A v3 não foi corrigida e o RNF12 não entrou na v4 |
-| 4.3 | Classificar cada meta técnica por esforço e decidir quais entram como meta e quais viram desejo | Tabela de metas com esforço e decisão | Parcial. A v4 abandonou WCAG AA, TTFB, 1.000 usuários e AES-256 sem decisão registrada |
-
----
-
-## 3. Sprint 5 e Sprint 5.1 (TDD) – Núcleo do MVP
-
-### O que funcionou bem
-
-- **Entrega do que é essencial.** Os 6 itens essenciais (50 pontos) e o desejável (3 pontos) foram concluídos. No total, 58 dos 68 pontos planejados (85%).
-- **TDD com critérios testáveis.** A v4 escreveu 11 critérios em formato Dado, Quando, Então para todos os 6 itens essenciais, com caminho principal (CA01) e, em cinco deles, caminho de erro (CA02): volume negativo, ponto inexistente, sem resultados e acesso negado.
-- **IDs unificados na Sprint 5.** O Planning Poker e a v4 usam os mesmos códigos da v2.
-- **Estimativa com justificativa.** O Planning Poker registrou o motivo de cada pontuação e manteve a prioridade do cliente em três níveis.
-- **Arquitetura rastreável.** O UML liga cada módulo a requisitos, e o padrão State com o evento CapacityFull implementa o cenário BDD de redirecionamento.
-- **Imparcialidade no domínio.** A Ordenação Imparcial (SE23) virou componente próprio, e o CA01 do RF07 exige ordenação sem privilégio comercial.
-- **Decisão arquitetural coerente com a equipe.** O monólito modular reduz a complexidade que os microsserviços teriam para cinco pessoas.
-- **Decisões baseadas em usuários.** O protótipo já aplica faixas de situação em vez de números (SE12) e rotula dados de demonstração (SE16).
-
-### O que não funcionou ou merece atenção
-
-1. **Critérios para só 6 dos 10 itens.** RF04, RF03, RF05 e RNF13 (18 pontos) não têm critérios. RF04 e RF03 foram implementados sem teste escrito antes, o que foge do TDD.
-2. **Critérios com lacunas.** O RF06 não testa o estado perto do limite, o alerta ao responsável nem a data da última atualização. O RNF03 não verifica o OAuth 2.0. O RNF05 não testa os quatro navegadores citados. O RF02 não tem métrica de tempo nem WCAG AA. O RF07 não define desempate entre capacidade e distância.
-3. **Metas da v3 abandonadas sem decisão.** WCAG AA, TTFB abaixo de 800 ms, 1.000 usuários simultâneos, cobertura de 70% e AES-256 não aparecem na v4 nem no Planning Poker.
-4. **IDs ainda divergentes.** A v3 usa SE23, SE10, RNF04 e RNF11 para o que a v4 chama de RF07, RF05, RNF03 e RNF05, e o UML ainda usa RF08, RF09 e RF10 para o que o Planning Poker chama de RF02, RF07 e RF01.
-5. **Classificação inconsistente na v4.** O RF07 aparece como Ética e o RF02, que tem código de requisito funcional, como Não funcional. O título da tabela diz "Refinação Sprint e TDD Sprint 5.1", sem número da sprint de refinamento.
-6. **Sem evidência dos testes.** Nenhum artefato mostra o código dos testes nem a cobertura, então a meta de 70% do RNF10 não pode ser verificada.
-7. **Item grande demais.** O RF07, com 13 pontos, concentra boa parte do risco da sprint e deveria ser quebrado. A velocidade medida foi de 58 pontos.
-8. **Requisitos em conflito.** O RF04 da v2 exige registro sem identificação pessoal, mas o protótipo pede login para salvar o registro, e o RF05 (anonimato) ficou pendente. A proteção contra falsos registros (SE03) precisa de algum controle que não quebre o anonimato.
-9. **Arquitetura desatualizada.** RF03 e RF04 foram implementados sem módulo correspondente no UML, Registry e Content saíram do desenho sem registro, e RF05 e RNF13 ficaram pendentes.
-10. **Acessibilidade implementada, mas não validada.** O protótipo tinha texto pequeno e cinza. Para o WCAG 2.1 AA, o contraste mínimo é 4,5:1 para texto normal.
-11. **Risco do fallback SQLite.** Ele muda o algoritmo de distância e o desempenho, e não há critério para escolher entre PostGIS e SQLite.
-12. **Papéis e documentação.** No README, todos os integrantes estão com responsabilidade "A definir" e sem link de perfil. Gepeto aparece como Cooperativa/recicladora nas personas e como Responsável por ponto de coleta na entrevista, há variações de nome (Gepeto e Gepeto da Silva, Cláudia Moraes e Cláudia de Moraes) e o typo "Mêdia".
-13. **Protótipo sem verificação, comprovante e custos.** O selo de verificação (SE13), o comprovante (SE20) e a informação de custos (SE07) não aparecem, e a tela afirma "Gratuito para cidadãos" sem condições.
-
-### Ações
-
-| # | Ação | Métrica de sucesso |
+| \# | Ação | Métrica de sucesso |
 | --- | --- | --- |
-| 5.1 | Adotar os IDs da v2 como padrão e atualizar a v3 e o UML com a matriz de rastreabilidade (v1, v2, v3, v4, Planning Poker, SE, cenário BDD e módulo) | 100% dos itens da Sprint 6 com ID único em todos os documentos |
-| 5.2 | Escrever critérios Dado, Quando, Então para RF05, RF04, RF03 e RNF13 antes de implementar, incluindo caminho de erro | 10 de 10 itens da sprint com critério antes do início |
-| 5.3 | Completar os critérios com lacunas: estado perto do limite e alerta no RF06, OAuth 2.0 no RNF03, navegadores no RNF05, métricas no RF02 e desempate no RF07 | Cada lacuna com ao menos um critério |
-| 5.4 | Decidir o destino de WCAG AA, TTFB, 1.000 usuários, cobertura de 70%, AES-256 e RNF12 (critério de Definição de Pronto, item futuro ou fora do escopo) | Cada meta com destino registrado |
-| 5.5 | Escrever a Definition of Done com TDD (teste para cada critério, código revisado, cobertura de 70% no domínio, demonstração, checagem de acessibilidade, responsividade em Chrome, Firefox, Edge e Safari) e publicar o relatório de testes | Documento aprovado pelo time e relatório anexado |
-| 5.6 | Quebrar o RF07 em itens de até 8 pontos: proximidade, filtro por material, ordenação imparcial e integração com o mapa | Nenhum item acima de 8 pontos |
-| 5.7 | Usar os 58 pontos da Sprint 5 como velocidade de referência e limitar o compromisso da Sprint 6 a ela | Compromisso da Sprint 6 de até 58 pontos e velocidade registrada a cada sprint |
-| 5.8 | Registrar ADR da arquitetura (monólito modular, destino de Registry e Content, regra para PostGIS ou SQLite) e atualizar o UML com RF03 e RF04 | 1 ADR por decisão e UML alinhado ao código |
-| 5.9 | Decidir o modelo de registro anônimo com proteção contra abuso (UUID anônimo, limite de taxa, verificação de automação), conferir o RF04 implementado e ajustar o protótipo | Decisão documentada, RF04 sem exigir identificação e história ajustada |
-| 5.10 | Padronizar a coluna de tipo da v4, corrigir os títulos das tabelas e definir papéis no README (por exemplo, dono por módulo: busca, capacidade, segurança, frontend, registro e conteúdo) | Tipos consistentes e tabela do README preenchida |
-| 5.11 | Auditar contraste, tamanho de fonte e navegação por teclado no protótipo e na build | Contraste mínimo de 4,5:1 e navegação completa por teclado |
-| 5.12 | Reapresentar a build às três personas e registrar o feedback | Uma sessão realizada, com feedback anexado |
+| 3.1 | Manter um código único por história e nunca reutilizar códigos | Zero IDs duplicados entre versões |
+| 3.2 | Registrar a decisão (adiado, descartado ou absorvido) quando um item sair do escopo | 100% dos itens da v1 rastreados |
+| 3.3 | Escrever metas mensuráveis nos RNFs (tempo, taxa, percentual) | Nenhum RNF novo sem métrica |
 
 ---
 
-## 4. Padrões que atravessam as sprints
+## 2. Sprint 4 – Refinamento (v3) e arquitetura
 
-| Padrão | Sprint 3 | Sprint 4 | Sprint 5 e 5.1 |
-| --- | --- | --- | --- |
-| IDs inconsistentes entre documentos | v2 renumera RF01 a RF07 | SE10 no lugar de SE24 | Planning Poker e v4 usam a v2, mas v3 e UML ficam com IDs antigos |
-| Critérios de aceitação fracos ou ausentes | 11 de 14 RNFs sem meta numérica | 10 de 10 histórias sem critério | 11 critérios testáveis em 6 de 10 itens, com lacunas |
-| Decisões sem registro | Três histórias da v1 somem | Microsserviços ou monólito em aberto | Mudança para monólito, saída de Registry e Content e abandono de metas da v3 |
-| Validação com usuários | RNFs sem revisão | Sem validação registrada | Feedback das personas ainda não incorporado |
+### O que funcionou bem
 
-## 5. Start, Stop, Continue
+* **Consolidar 14 RNFs em 7 histórias.** Reduziu repetição e agrupou temas próximos, como usabilidade e acessibilidade (RNF06) e desempenho e escalabilidade (RNF14).
+* **Explicitar metas técnicas.** Definir WCAG 2.1 AA, TTFB abaixo de 800 ms, 1.000 usuários simultâneos, RPO de 24 h, RTO de 4 h e cobertura de 70% deu referência objetiva para a arquitetura.
+* **Amarrar cada história a um serviço no diagrama.** Facilitou dividir responsabilidades por módulo.
 
-| Começar | Parar | Continuar |
+### O que não funcionou
+
+1. **Coluna de critérios de aceitação ficou vazia nas 10 histórias da v3.** As metas ficaram só no texto do detalhamento.
+2. **Códigos éticos trocados.** SE10 e SE23 foram usados com o conteúdo de SE24 e uma mistura de SE23 com RF07.
+3. **RNF12 ficou sem história refinada.** A confiabilidade das informações (SE14) saiu do radar da Sprint 4.
+4. **Metas técnicas sem validação de esforço ou custo.** OAuth 2.0, AES-256, SLA de 99,5% e três bancos separados eram pesados para o escopo.
+
+### Ações
+
+| \# | Ação | Métrica de sucesso |
 | --- | --- | --- |
-| Escrever critérios Dado, Quando, Então para todo item antes de implementar, incluindo caminho de erro e estados intermediários | Reaproveitar IDs com significados diferentes entre documentos | Estimar com Planning Poker e justificar |
-| Medir velocidade e usar como limite de compromisso | Planejar itens maiores que 8 pontos sem quebrar | Usar TDD com critérios CA01 e CA02 |
-| Registrar decisões de escopo, metas e arquitetura em ADRs | Abandonar metas ou mudar arquitetura sem registrar a razão | Ligar arquitetura a requisitos e cenários BDD |
-| Publicar os testes e a cobertura junto com a Review | Implementar item sem critério escrito | Validar com as personas e priorizar privacidade e transparência |
+| 4.1 | Não aprovar história refinada com critérios de aceitação em branco | 100% das histórias refinadas com CA |
+| 4.2 | Conferir os códigos do catálogo ético antes de publicar | Zero divergência de código SE |
+| 4.3 | Validar viabilidade técnica das metas antes de fechar a sprint | Revisão técnica registrada antes do Planning |
+
+---
+
+## 3. Sprint 5 e Sprint 5.1 – Núcleo do MVP e TDD
+
+### O que funcionou bem
+
+* **Priorizar pelo valor do cliente.** Todos os 50 pontos essenciais (100%) e o item desejável de educação ambiental (3 pontos) foram concluídos.
+* **Escrever critérios em formato Dado, Quando, Então na v4.** Os 11 critérios das 6 histórias essenciais são verificáveis e orientaram a demonstração.
+* **Simplificar a arquitetura para monólito modular.** Trocar microsserviços por módulos em Clean Architecture reduziu complexidade operacional e manteve a separação entre busca, capacidade e segurança.
+* **Protótipo de tela coerente com as prioridades.** A interface já reúne busca, faixas de capacidade, guia de descarte e registro rápido.
+
+### O que não funcionou
+
+1. **Os 4 itens não essenciais da Sprint 5 ficaram sem critérios na v4.** RF04, RF03, RF05 e RNF13 (18 pontos) entraram na sprint sem critério testável. Dois deles (RF05 e RNF13, 10 pontos) não foram concluídos.
+2. **O feedback das entrevistas ainda não entrou no backlog.** As três personas apontaram necessidades importantes sobre o protótipo (selo de verificação, apagar dados do aparelho, comprovante, data de atualização, funcionamento offline, controle de falsos registros) que não aparecem nas histórias das Sprints 3 a 5.1.
+3. **Lacunas no protótipo de tela frente às histórias e ao feedback:**
+   * **Acessibilidade (RF02 / RNF06).** Texto secundário em cinza claro (`#9e9e9e` e `#6c757d`) tem baixo contraste sobre fundo claro, rótulos de status usam 10–11 px e não há botão visível para o modo de alto contraste.
+   * **Proximidade (RF07).** Os cartões mostram "5 km de distância" como número fixo, mesmo quando o filtro diz "Até 10 km" e a localização está desligada.
+   * **Transparência (RF02 / SE14).** Falta a data da última atualização nos pontos.
+   * **Educação (RF03 / SE22).** Faltam a fonte ou validação por especialista e o alerta de segurança para baterias estufadas.
+   * **Privacidade (RF05).** O protótipo não mostra o protocolo ou comprovante anônimo que permite consultar ou contestar o registro depois (SE06).
+4. **Diagrama UML desatualizado em relação ao código.** Registry e Content ficaram fora do diagrama, os IDs antigos (RF08, RF09, RF10) não foram atualizados e o fallback SQLite contraria o PostGIS necessário para consultas espaciais.
+5. **Testes e cobertura sem evidência no repositório.** Os arquivos de teste TDD e o relatório de cobertura (meta de 70% no RNF10) não foram anexados aos artefatos.
+
+### Ações
+
+| \# | Ação | Métrica de sucesso |
+| --- | --- | --- |
+| 5.1 | Escrever critérios Dado, Quando, Então para todos os itens da Sprint 6 antes de iniciar o desenvolvimento, começando por RF05 e RNF13 | 100% dos itens da Sprint 6 com CA antes do início |
+| 5.2 | Incorporar os itens de alta prioridade do feedback das personas ao backlog da Sprint 6 (SE13, SE14, SE18, SE22, SE03) | 5 itens do feedback priorizados no Planning 6 |
+| 5.3 | Corrigir contraste, tamanho de fonte, botão de alto contraste, data de atualização e distância dinâmica no protótipo e na interface | Checklist de acessibilidade e UI aprovado |
+| 5.4 | Atualizar o UML com os módulos Registry e Content, os IDs vigentes e a decisão sobre PostGIS | Diagrama revisado no repositório |
+| 5.5 | Versionar a suíte de testes e publicar o relatório de cobertura no repositório | Cobertura de domínio ≥ 70% registrada |
+
+---
+
+## 4. Sprint 6 – Alinhamento, Qualidade e Encerramento do Ciclo
+
+### O que funcionou bem
+
+* **Diagnóstico por análise estática antes do planejamento.** O levantamento comparando código, migrations, testes e `Backlog/` evitou retrabalho e expôs funcionalidades já implementadas (ADRs 013, 014 e 015) que não constavam nas User Stories.
+* **Cautela na definição de escopo.** Reconhecer que a velocidade da Sprint 5 (58 SP) não deveria ser replicada automaticamente em uma sprint de 7 dias reduziu o risco de supercomprometimento.
+* **Distinção entre implementação e homologação.** Ficou claro para o time que testes isolados com banco de teste (`ecocircuito_test`) ou mocks de frontend não substituem o ensaio funcional ponta a ponta.
+* **Rastreabilidade de testes e qualidade estática.** A suíte de 45 testes unitários no backend, 29 de integração em PostgreSQL/PostGIS real e 71 no frontend, somada a `Ruff`, `mypy --strict`, `ESLint` e `tsc` sem erros, garantiu estabilidade durante os ajustes finais.
+
+### O que não funcionou ou merece atenção
+
+1. **Descompasso entre código e documentação.** Evoluções importantes (conta opcional, ECO + CLM, multimaterial, pontuação e sugestões) surgiram no código e nas ADRs sem atualização simultânea em `UserStories.md` e `PlaningPoker.md`.
+2. **Lacunas de verificação de RNFs.** A ausência inicial de medição de cobertura (`pytest-cov` / Vitest coverage), de testes automatizados em navegadores reais (`RNF11`) e de ensaio de backup/restore (`RNF13`) dificultou a comprovação objetiva das metas da v3.
+3. **Divergência de ambiente local.** A diferença de versão Alembic entre o banco de testes (`0011`) e o banco principal (`0001`) mostrou risco operacional em testes manuais.
+4. **Limitações funcionais remanescentes.** Pendências como fluxo documental de licenças (`SE13`), contestação formal (`SE06`), denúncias com direito de resposta (`SE17`), comprovação de destinação final (`SE20`) e validação empírica com usuários/especialistas (`SE22`) exigem atenção contínua.
+5. **Tempo reduzido da Sprint 6 (7 dias).** O prazo curto restringiu a implementação completa das rotinas operacionais de backup automatizado (`RNF13`) e do fluxo completo de reporte de divergências (`SE14`).
+
+### Ações
+
+| \# | Ação | Métrica de sucesso |
+| :--- | :--- | :--- |
+| 6.1 | Manter `UserStories.md` e `PlaningPoker.md` sincronizados a cada nova ADR ou PR de funcionalidade | 100% das PRs com referência a ID oficial do Backlog |
+| 6.2 | Exigir relatório de cobertura (`pytest-cov` e Vitest) e revisão de migrations igualada entre `ecocircuito` e `ecocircuito_test` antes da Review | Cobertura ≥ 70% registrada no CI e bancos na mesma revisão Alembic |
+| 6.3 | Executar checklist de homologação ponta a ponta em ambiente ativo (não apenas mocks) antes de marcar item como concluído | Ata da Review com evidência de execução real |
+| 6.4 | Planejar em ciclo futuro a validação empírica com as personas e especialistas ambientais (`SE22`) | Sessão de validação registrada no repositório |
