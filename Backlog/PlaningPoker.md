@@ -11,4 +11,24 @@
 | **RF03** | Orientações sobre Manuseio de Resíduos | Desejável | **3** (Baixa: exibição de conteúdo estático ou cartilhas) | 
 | **RNF03** | Segurança das Senhas e Controle de Acesso | Essencial | **8** (Média-alta: implementação de Autenticação, JWT e Hash/Salt) | 
 | **RNF13** | Recuperação de Dados e Integridade | Importante | **5** (Média: rotinas de backup e validações de transação) | 
-| **RNF05** | Responsividade | Essencial | **8** (Média-alta: testes e adaptações multiplataforma/navegadores) | 
+| **RNF05** | Responsividade | Essencial | **8** (Média-alta: testes e adaptações multiplataforma/navegadores) |
+
+---
+
+## Seleção de Escopo por Sprint (Planning Poker)
+
+### Sprint 5 (Duração: 12 dias | Capacidade Máxima: 13 Story Points)
+* **Critério de Seleção:** Conforme a regra da atividade de Planning Poker para um ciclo inicial de 12 dias com capacidade máxima de **13 Story Points**, foi priorizada a entrega de maior valor essencial ao cidadão, selecionando **RF07 — Imparcial no Mapa (13 SP | Prioridade: Essencial)** como núcleo da busca geoespacial com PostGIS, seguida nos incrementos subsequentes (Sprint 5.1) pelas demais histórias essenciais (`RF06`, `RF02`, `RF01`, `RNF03`, `RNF05`).
+* **Total Alocado no Recorte Inicial da Sprint 5:** **13 Story Points** (100% da capacidade estipulada).
+
+### Sprint 6 (Duração: 7 dias | Alinhamento, Qualidade e Incremento Funcional)
+* **Critério de Seleção:** Para o ciclo curto de **7 dias**, foram priorizados os *carry-overs* essenciais da Sprint 5 (`RF11 / SE24` e `RNF13`), a verificação de qualidade e migrations (`RNF10`) e as evoluções de confiabilidade e antifraude (`SE14`, `SE03 / RF04 v2`, `RF06 / SE15`).
+
+| ID da User Story | Nome / Tema | Prioridade de acordo com o cliente | Story Point definido com o Planning Poker |
+| :--- | :--- | :--- | :---: |
+| **RF11 / SE24** | Privacidade no Registro e Vinculação Opcional (ECO + CLM) *(Carry-over)* | Essencial | **5** |
+| **RNF13** | Backup Automatizado e Recuperação de Dados *(Carry-over)* | Essencial | **5** |
+| **RNF10** | Cobertura de Testes (≥ 70%) e Alinhamento de Migrations | Essencial | **5** |
+| **SE14** | Confiabilidade e Alerta de Dados Desatualizados | Importante | **5** |
+| **SE03 / RF04 v2** | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Importante | **5** |
+| **RF06 / SE15** | Gestão de Solicitações e Sugestão Pública de Pontos (`DRAFT`) | Importante | **3** |
