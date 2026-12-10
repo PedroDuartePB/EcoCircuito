@@ -230,10 +230,3 @@ A Sprint 6 foi planejada para **7 dias**, considerando a análise estática do r
 * **Confiabilidade e reporte (`SE14`) e cobertura territorial admin (`SE15`):** implementar alerta automático *"possivelmente desatualizadas"*, fluxo de reporte de divergências pelo cidadão e levantamento administrativo de regiões sem cobertura.
 * **Homologação ponta a ponta real:** executar e registrar fluxo completo em navegador real contra API + PostgreSQL/PostGIS ativos.
 
-### Roteiro de demonstração
-
-1. **Fluxo cidadão completo (Busca e Educação):** Buscar ponto com filtro por material, verificar selo/data de atualização (`SE14`) e consultar orientações ambientais.
-2. **Registro anônimo e vínculo opcional (`RF11 / SE24`):** Registrar descarte multimaterial gerando protocolo ECO sem login e vincular opcionalmente via credencial CLM.
-3. **Painel do gestor e conferência presencial (`RF06` e `RF04 v2`):** Atualizar capacidade, conferir protocolo presencialmente e enviar solicitação ao administrador.
-4. **Painel administrativo (`SE15` e módulo de pontuação):** Revisar sugestão pública de ponto (`DRAFT`), gerenciar horários/limites e demonstrar o estado do módulo de pontuação.
-5. **Recuperação de dados (`RNF13`):** Apresentar evidência do backup automatizado e do ensaio de restauração.
