@@ -1,3 +1,25 @@
+## Visão Geral do Backlog Priorizado (Planning Poker)
+
+| ID da User Story | Nome / Tema | Prioridade de acordo com o cliente | Story Point definido com o Planning Poker | Sprint Alocada | Status |
+| :--- | :--- | :--- | :---: | :---: | :--- |
+| **RF07** | Imparcial no Mapa (Busca e Filtros no GeoDB) | Essencial | 13 | Sprint 5 *(Recorte 13 SP)* | Concluída (DONE) |
+| **RF06** | Gerenciamento de Capacidade | Essencial | 8 | Sprint 5 / 5.1 | Concluída (DONE) |
+| **RF02** | Acessibilidade e Desempenho (Frontend) | Essencial | 8 | Sprint 5 / 5.1 | Concluída (DONE) |
+| **RF01** | Consulta de Materiais Aceitos | Essencial | 5 | Sprint 5 / 5.1 | Concluída (DONE) |
+| **RNF03** | Segurança das Senhas e Controle de Acesso (RBAC / JWT / Argon2id) | Essencial | 8 | Sprint 5 / 5.1 | Concluída (DONE) |
+| **RNF05** | Responsividade Mobile-First | Essencial | 8 | Sprint 5 / 5.1 | Concluída (DONE) |
+| **RF04** | Registro e Confirmação de Descarte Multimaterial | Importante | 5 | Sprint 5.1 / 6 | Concluída (DONE) |
+| **RF03** | Orientações sobre Manuseio de Resíduos e Educação Ambiental | Desejável | 3 | Sprint 5.1 / 6 | Concluída (DONE) |
+| **RF11 / SE24** | Privacidade no Registro e Vinculação Opcional (ECO + CLM) *(Carry-over)* | Essencial | 5 | Sprint 6 | Parcial *(Implementado; falta E2E manual)* |
+| **RNF13** | Backup Automatizado e Recuperação de Dados *(Carry-over)* | Essencial | 5 | Sprint 6 | Pendente |
+| **RNF10** | Cobertura de Testes (≥ 70%) e Alinhamento de Migrations | Essencial | 5 | Sprint 6 | Parcial *(74 back / 71 front; % não medida)* |
+| **SE14** | Confiabilidade e Alerta de Dados Desatualizados | Importante | 5 | Sprint 6 | Parcial *(Exibe updatedAt)* |
+| **SE03 / RF04 v2** | Proteção contra Falsos Registros, Multimaterial e Conferência Presencial | Importante | 5 | Sprint 6 | Parcial *(Implementado; falta E2E manual)* |
+| **RF06 / SE15** | Gestão de Solicitações e Sugestão Pública de Pontos (`DRAFT`) | Importante | 3 | Sprint 6 | Parcial *(Implementado; falta mapa sem cobertura)* |
+| **SE13 / SE06 / SE17 / SE20** | Verificação Documental, Contestação, Denúncia e Destinação Final | Desejável | 8 | Backlog Futuro | Não Implementada |
+
+---
+
 ## US Funcionais
 | NOME | DETALHAMENTO | CRITERIO DE ACEITAÇÃO | FONTE |
 | :---: | :--- | :--- | :---: |
