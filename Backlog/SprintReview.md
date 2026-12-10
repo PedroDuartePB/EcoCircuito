@@ -184,3 +184,12 @@ O feedback vem das entrevistas feitas sobre o protótipo de tela e ainda não ap
 | Média | Comprovante de descarte e contestação (SE20, SE06) | Gemilson, Cláudia |
 | Média | Registro de acessos aos dados detalhados (SE12) | Cláudia, Gepeto |
 | Baixa | Direito de resposta em denúncias (SE17) | Gepeto, Cláudia |
+
+---
+
+## 6. Resumo Consolidado de Homologação e Rastreabilidade (Sprints 5 e 6)
+
+* **Total de Histórias Acompanhadas no Backlog Consolidado:** 15 itens documentados em `Backlog/UserStories.md` e `Backlog/PlaningPoker.md`, com **6 histórias totalmente concluídas (`DONE`)** na base do MVP (`RF07`, `RF06`, `RF02`, `RF01`, `RNF03`, `RNF05` + `RF04` v2 e `RF03` v2), **5 histórias parcialmente concluídas (`Parcial`)** na Sprint 6 (`RF11/SE24`, `RNF10`, `SE14`, `SE03/RF04 v2`, `RF06/SE15`) e **1 pendência operacional (`RNF13` — backup/restore automatizado)**.
+* **Evidências Automatizadas Verificadas (`docs/evidencias/sprint6/evidencias-sprint6.md`):**
+  * **Backend:** `45/45` testes unitários (`Pytest`), `29/29` testes de integração aprovados em PostgreSQL/PostGIS real (`ecocircuito_test`), `0` erros no `Ruff` e `0` erros no `mypy --strict` (88 arquivos).
+  * **Frontend:** `71/71` testes aprovados (`Vitest` + `Testing Library`), `0` erros no `tsc` e `0` erros no `ESLint`.
