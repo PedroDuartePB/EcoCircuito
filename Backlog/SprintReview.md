@@ -1,4 +1,4 @@
-# EcoCircuito – Sprint Review (Sprints 3, 4, 5 e 5.1)
+# EcoCircuito – Sprint Review (Sprints 3, 4, 5, 5.1 e 6)
 
 ## 1. Sprint 3 – Requisitos não funcionais e cenários BDD
 
@@ -135,10 +135,10 @@ O RF01 da v4 vem da v2, não da v3.
 
 O UML da Sprint 5 substitui os microsserviços do SeedBase por um **monólito modular orientado a eventos**, com Clean Architecture, SSR em Python e FastAPI como gateway. Isso é compatível com o RNF10 da v3 e razoável para cinco pessoas. Pontos em aberto:
 
-- Registry e Content não aparecem no UML. RF03 e RF04 foram implementados sem módulo correspondente no diagrama, e RF05 está pendente.
-- O diagrama ainda usa os IDs antigos (RF08, RF09 e RF10), que correspondem a RF02, RF07 e RF01.
-- O GeoDB é PostGIS **ou** fallback SQLite. O SQLite não tem ST_DistanceSphere, e o Haversine na aplicação pode pesar no limite de 3 s do RNF02.
-- O OAuth 2.0 da v3 virou só JWT no UML.
+* Registry e Content não aparecem no UML. RF03 e RF04 foram implementados sem módulo correspondente no diagrama, e RF05 está pendente.
+* O diagrama ainda usa os IDs antigos (RF08, RF09 e RF10), que correspondem a RF02, RF07 e RF01.
+* O GeoDB é PostGIS **ou** fallback SQLite. O SQLite não tem ST_DistanceSphere, e o Haversine na aplicação pode pesar no limite de 3 s do RNF02.
+* O OAuth 2.0 da v3 virou só JWT no UML.
 
 ### Itens da v3 sem cobertura na Sprint 5
 
@@ -187,9 +187,53 @@ O feedback vem das entrevistas feitas sobre o protótipo de tela e ainda não ap
 
 ---
 
-## 6. Resumo Consolidado de Homologação e Rastreabilidade (Sprints 5 e 6)
+## 6. Sprint 6 – Consolidação do Backlog, Confiabilidade e Homologação
 
-* **Total de Histórias Acompanhadas no Backlog Consolidado:** 15 itens documentados em `Backlog/UserStories.md` e `Backlog/PlaningPoker.md`, com **6 histórias totalmente concluídas (`DONE`)** na base do MVP (`RF07`, `RF06`, `RF02`, `RF01`, `RNF03`, `RNF05` + `RF04` v2 e `RF03` v2), **5 histórias parcialmente concluídas (`Parcial`)** na Sprint 6 (`RF11/SE24`, `RNF10`, `SE14`, `SE03/RF04 v2`, `RF06/SE15`) e **1 pendência operacional (`RNF13` — backup/restore automatizado)**.
-* **Evidências Automatizadas Verificadas (`docs/evidencias/sprint6/evidencias-sprint6.md`):**
-  * **Backend:** `45/45` testes unitários (`Pytest`), `29/29` testes de integração aprovados em PostgreSQL/PostGIS real (`ecocircuito_test`), `0` erros no `Ruff` e `0` erros no `mypy --strict` (88 arquivos).
-  * **Frontend:** `71/71` testes aprovados (`Vitest` + `Testing Library`), `0` erros no `tsc` e `0` erros no `ESLint`.
+### Meta (proposta)
+
+Alinhar o Backlog oficial às evoluções já implementadas no repositório, concluir os *carry-overs* da Sprint 5 (`RF11` e `RNF13`), comprovar a cobertura de testes (`RNF10`), implementar os alertas de confiabilidade (`SE14`) e realizar a homologação funcional ponta a ponta em ambiente real.
+
+### Escopo planejado
+
+A Sprint 6 foi planejada para **7 dias**, considerando a análise estática do repositório como linha de base e evitando comprometer automaticamente a velocidade da Sprint 5 (58 SP).
+
+| Prioridade | Itens selecionados | Observação de partida (Análise Estática) |
+| :--- | :--- | :--- |
+| Essencial | RF11/SE24, RNF13, RNF10 | `RF11` e `RNF13` vieram da Sprint 5; `RNF10` exige medição real de cobertura (≥ 70%) |
+| Alta | SE14, SE03 / RF04 v2 | `SE14` possuía apenas `updatedAt`; `RF04 v2` e `SE03` ampliados via ADR-015 |
+| Média | RF06 / SE15 | Sugestão pública iniciando em `DRAFT` e solicitações gestor → admin |
+
+### Status por item *(Atualizado com base em `docs/evidencias/sprint6/evidencias-sprint6.md`)*
+
+| ID | Item | SP | Evidência de entrega / homologação | Status |
+| :--- | :--- | :---: | :--- | :--- |
+| **RF11 / SE24** | Privacidade no registro e vínculo ECO + CLM | 5 | Implementado (`registry`, migrations `0009`/`0010`, `DisposalSection.tsx`, `CitizenHistoryPage.tsx`); 3 unitários Pytest, **4/4 testes de integração específicos aprovados ao vivo em `ecocircuito_test`** e 3 casos Vitest aprovados; falta registro formal de homologação manual E2E em navegador real conectado ao ambiente Sprint 6. | **Parcial** |
+| **RNF13** | Backup automatizado e restauração | 5 | Apenas ACID transacional, migrations Alembic e volume Docker; não há script de backup diário (`pg_dump`), política de rotação nem ensaio real de restauração (`pg_restore`) comprovando RPO 24h / RTO 4h. | **Pendente** |
+| **RNF10** | Cobertura ≥ 70% e migrations sincronizadas | 5 | Arquitetura AST, `mypy` (88 arquivos), `ruff`, `eslint`, 45 unitários Pytest (`6.33s`), 71 Vitest (`37.17s`), **29/29 integração aprovados em `ecocircuito_test` (`50.17s`)** e `.github/workflows/ci.yml` verificados; porém `pytest-cov` e `@vitest/coverage-v8` estão ausentes (`%` não medida) e **leitura ao vivo confirmou dessincronia**: `ecocircuito_test` está em `0011_p45_items_units_limits` (25 tabelas), mas `ecocircuito` segue em `0001_phase0_postgis_schemas` (0 tabelas). | **Parcial** |
+| **SE14** | Alerta de dado desatualizado e reporte | 5 | Interface exibe apenas a data `updatedAt` nos detalhes/cards; não existem alerta automático *"possivelmente desatualizadas"* nem fluxo/endpoint de reporte de divergência pelo cidadão. | **Parcial** *(CA01 e CA02 novos pendentes)* |
+| **SE03 / RF04 v2** | Conferência presencial, cotas e anti-abuso | 5 | Implementado (`0010`/`0011`, multimaterial, `UNIT` com `"Não sei o peso"`, cotas `America/Recife`, conferência item a item e presencial); 6 unitários Pytest, **5/5 integração específicos aprovados em `ecocircuito_test`** e 6 casos Vitest aprovados; falta registro de homologação manual E2E da Sprint 6. | **Parcial** |
+| **RF06 / SE15** | Sugestões (`DRAFT`) e solicitações ao admin | 3 | Implementado (`0004`/`0006`/`0007`, `PointSuggestionModal.tsx`, `ManagerRequestsSection.tsx`, `AdminRequestsPanel.tsx`); 2 unitários Pytest, **3/3 integração específicos aprovados em `ecocircuito_test`** (com `5/5` no arquivo de busca/sugestões) e casos Vitest aprovados; pendentes levantamento admin de regiões sem cobertura (`SE15`) e ata de homologação E2E da Sprint 6. | **Parcial** |
+
+### Situação da Qualidade e Testes
+
+* **Backend Unitário & Qualidade Estática:** `pytest tests/unit -v` → **45 passed** (`6.33s`); `ruff check app tests alembic` → **0 erros**; `mypy app` → **0 erros em 88 arquivos**.
+* **Backend Integração em `ecocircuito_test`:** `pytest tests/integration -v --tb=short` → **29 passed, 9 warnings em 50.17s** *(29/29 aprovados em 8 arquivos contra PostgreSQL/PostGIS real, preservando `users=3->3`, `collection_points=3->3`, `disposal_records=18->18`, `articles=4->4`)*. CI definido em `.github/workflows/ci.yml` para `push`/`pull_request` na branch `main`.
+* **Frontend:** `npm run typecheck` → **0 erros**; `npm run lint` → **0 erros**; `npm test -- --run --reporter=verbose` → **10 arquivos, 71 testes aprovados** (`37.17s`) com `fetch` mockado em `jsdom`.
+* **Cobertura percentual (%):** **Não medida** (`pytest-cov` e `@vitest/coverage-v8` ausentes no projeto).
+* **Bancos de dados (`ecocircuito` e `ecocircuito_test`):** Leitura ao vivo confirmou **`ecocircuito_test` na revisão `0011_p45_items_units_limits`** (6 schemas, 25 tabelas) e **`ecocircuito` na revisão `0001_phase0_postgis_schemas`** (6 schemas, 0 tabelas de aplicação).
+
+### Pendências remanescentes
+
+* **Cobertura percentual (`RNF10`):** instalar e configurar `pytest-cov` e `@vitest/coverage-v8` para comprovar numericamente a meta `≥ 70%` no domínio.
+* **Alinhamento de migrations (`RNF10`):** aplicar/alinhar o banco principal `ecocircuito` de `0001_phase0_postgis_schemas` para `0011_p45_items_units_limits` após backup seguro.
+* **Backup automatizado e restauração (`RNF13`):** criar rotina automática diária (`pg_dump` com rotação e logs) e executar ensaio documentado de `pg_restore` em ambiente de teste comprovando RPO 24h / RTO 4h.
+* **Confiabilidade e reporte (`SE14`) e cobertura territorial admin (`SE15`):** implementar alerta automático *"possivelmente desatualizadas"*, fluxo de reporte de divergências pelo cidadão e levantamento administrativo de regiões sem cobertura.
+* **Homologação ponta a ponta real:** executar e registrar fluxo completo em navegador real contra API + PostgreSQL/PostGIS ativos.
+
+### Roteiro de demonstração
+
+1. **Fluxo cidadão completo (Busca e Educação):** Buscar ponto com filtro por material, verificar selo/data de atualização (`SE14`) e consultar orientações ambientais.
+2. **Registro anônimo e vínculo opcional (`RF11 / SE24`):** Registrar descarte multimaterial gerando protocolo ECO sem login e vincular opcionalmente via credencial CLM.
+3. **Painel do gestor e conferência presencial (`RF06` e `RF04 v2`):** Atualizar capacidade, conferir protocolo presencialmente e enviar solicitação ao administrador.
+4. **Painel administrativo (`SE15` e módulo de pontuação):** Revisar sugestão pública de ponto (`DRAFT`), gerenciar horários/limites e demonstrar o estado do módulo de pontuação.
+5. **Recuperação de dados (`RNF13`):** Apresentar evidência do backup automatizado e do ensaio de restauração.
