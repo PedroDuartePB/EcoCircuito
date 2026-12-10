@@ -1,0 +1,109 @@
+# Evidências Técnicas e de Testes — Sprint 6 (EcoCircuito)
+
+**Data da coleta:** 2026-12-09\
+**Repositório auditado:** `C:\Users\hugob\EcoCircuito-Integracao`\
+**Branch:** `feat/fase4-5-descartes-educacao` (HEAD `77137e7`)\
+**Escopo da verificação:** Execução segura de suíte unitária Python, análise estática (`ruff`, `mypy`, `tsc`, `eslint`), suíte Vitest frontend, inspeção do workflow CI/CD, inspeção de pacotes de cobertura, tentativa de leitura somente-SELECT das revisões Alembic e busca de rotinas de backup/restore. **Nenhuma tabela foi alterada, nenhuma migration foi executada e nenhum código de produção foi modificado.**
+
+---
+
+## 1. Resumo das Execuções e Verificações Reais
+
+| Verificação | Comando / Origem | Resultado Verificado | Observações / Escopo |
+| :--- | :--- | :--- | :--- |
+| **Pytest Unitário (Backend)** | `python -m pytest tests/unit -v` | **45 passed, 1 warning em 7.59s** | 7 arquivos (43 `def test_*`, 45 casos coletados com `@pytest.mark.parametrize`); execução 100% em memória, sem acesso ao banco. |
+| **Ruff (Backend Lint)** | `python -m ruff check app tests alembic` | **All checks passed!** | Zero erros de lint. |
+| **Mypy (Backend Typecheck)** | `python -m mypy app` (`strict = true`) | **Success: no issues found in 88 source files** | Tipagem estrita validada em todo o backend. |
+| **Frontend Typecheck** | `npm run typecheck` (`tsc -b --noEmit`) | **0 erros** | Validado sem alteração em código de produção. |
+| **Frontend Lint** | `npm run lint` (`eslint .`) | **0 erros** | Validado em todo o projeto React/TS. |
+| **Frontend Vitest + RTL** | `npm test -- --run --reporter=verbose` | **10 passed files, 71 passed tests em 37.17s** | Execução em `jsdom` com `fetch` simulado via `vi.spyOn(globalThis, "fetch")` (não testa contra API real). |
+| **Integração Backend (CI / Código)** | Inspeção de `backend/tests/integration/` + `.github/workflows/ci.yml` | **29 funções `def test_*` em 8 arquivos** | **Não reexecutada nesta sessão** (Docker parado + restrição de não executar suíte potencialmente destrutiva sobre dados manuais). Workflow GitHub Actions definido em `.github/workflows/ci.yml` para `push`/`pull_request` em `main`; `gh` CLI ausente localmente para consultar execuções remotas no GitHub. |
+| **Cobertura Percentual (%)** | Inspeção de `pyproject.toml`, `.venv`, `package.json`, `vite.config.ts` e `node_modules` | **Não configurada / Não medida** | `pytest_cov=False`, `coverage=False`; `@vitest/coverage-v8` ausente (`False`). **Nenhum percentual de cobertura foi medido.** |
+| **Revisão Alembic (`ecocircuito` × `ecocircuito_test`)** | Tentativa somente leitura via SQLAlchemy (`SELECT version_num FROM public.alembic_version`) | **Bloqueada nesta sessão (Docker Desktop inativo)** | `docker ps` falhou (`dockerDesktopLinuxEngine` indisponível). `ecocircuito` falhou por hostname `db` não resolvido fora da rede Docker; `ecocircuito_test` falhou por `ConnectionTimeout` em `localhost:5432`. No código-fonte existem 11 migrations até `0011_p45_items_units_limits`. |
+| **Backup / Restauração (`RNF13`)** | Busca recursiva no repositório + inspeção de `docker-compose.yml` e `backend/scripts/init-db.sh` | **Não implementado** | Nenhum script `pg_dump`/`pg_restore`, tarefa cron/workflow de backup diário ou log de ensaio de restauração existe no repositório. |
+
+---
+
+## 2. Evidências Detalhadas por Requisito da Sprint 6
+
+### 2.1 `RF11 / SE24` — Privacidade no Registro e Vinculação Opcional (`ECO` + `CLM`)
+- **Implementação real:** Registro anônimo (`WEB_ANONYMOUS`) persiste em `registry.disposal_records` sem `user_id`, e-mail ou IP, gerando protocolo `ECO-XXXX-XXXX-XXXX` (CSPRNG, armazenado via HMAC-SHA256 + prefixo) e segredo único `CLM-XXXX-XXXX-XXXX-XXXX` em `registry.disposal_claim_tokens` (uso único atômico com lock transacional e domain separation). Consulta de status via `POST /api/v1/disposals/lookup` sem PII, vínculo opt-in opcional em `registry.citizen_disposal_links` (`ON DELETE CASCADE`) e reivindicação retroativa por `CITIZEN` em `POST /api/v1/disposals/claim`.
+- **Backend:**
+  - `backend/app/modules/registry/domain/entities.py`
+  - `backend/app/modules/registry/application/use_cases.py`
+  - `backend/app/modules/registry/infrastructure/models.py` e `repositories.py`
+  - `backend/app/modules/registry/presentation/router.py`
+  - Migrations: `0009_phase4_5_registry_education.py` e `0010_phase4_5_validation_claim_points.py`
+- **Frontend:**
+  - `frontend/src/features/registry/components/DisposalSection.tsx`
+  - `frontend/src/features/registry/pages/CitizenHistoryPage.tsx`
+  - `frontend/src/features/registry/services/registryService.ts`
+- **Testes automatizados:**
+  - Unitários (`PASSED` em `7.59s`): `test_receipt_protocol_generation_and_hmac_normalization`, `test_claim_token_generation_and_domain_separated_hmac`, `test_notes_sanitization_strips_control_chars` (`backend/tests/unit/test_registry_and_education_domain_unit.py`).
+  - Integração (definidos no repositório; não executados hoje): `test_registry_schema_enforces_anonymity_and_lgpd_cascade`, `test_anonymous_disposal_lifecycle_does_not_mutate_capacity_or_leak_pii`, `test_citizen_opt_in_history_ownership_cancel_unlink_and_lgpd_delete` (`backend/tests/integration/test_phase4_5_registry_and_education.py`); `test_retroactive_claim_concurrency_security_and_scoring_audit_ledger` (`backend/tests/integration/test_phase4_5_validation_claim_points.py`).
+  - Frontend Vitest (`PASSED` em `37.17s`, `fetch` mockado): `"envia registro anônimo real com protocolo e credencial privada exibida uma única vez (sem QR Code)"`, `"CitizenHistoryPage reivindica descarte anônimo com segredo, exibe extrato de pontos e cancela relato"` (`frontend/src/test/phase4_5_registry_and_education.test.tsx`); `"registro de descarte inicia sem consentimentos pré-marcados e não gera protocolo fictício em modo demo"` (`frontend/src/test/security_and_ux.test.tsx`).
+- **Pendências:** Falta evidência documental/homologação ponta a ponta registrada na Sprint 6 em navegador real conectado ao backend e banco com migrations aplicadas.
+
+### 2.2 `RNF13` — Backup Automatizado e Recuperação de Dados
+- **Implementação real:** Apenas transações ACID nativas do PostgreSQL, migrations Alembic (`0001`–`0011`) e volume Docker `ecocircuito_pgdata` em `docker-compose.yml`.
+- **Arquivos inspecionados:** `docker-compose.yml`, `backend/scripts/init-db.sh`, `.github/workflows/ci.yml`.
+- **Testes automatizados:** Nenhum teste de backup ou restauração.
+- **Pendências:** Implementar rotina automática de backup diário (`pg_dump` com rotação e logs), documentar procedimento de restauração (`pg_restore`) e executar ensaio comprovando recuperação do schema PostGIS dentro de `RPO 24h` e `RTO 4h`.
+
+### 2.3 `RNF10` — Cobertura Automatizada ≥ 70% e Alinhamento de Migrations
+- **Implementação real:** Arquitetura modular em Clean Architecture verificada por AST (`test_architecture_boundaries.py`), tipagem estrita (`mypy`), lint (`ruff`, `eslint`), 45 casos unitários Pytest, 29 testes de integração em arquivo e 71 casos Vitest no frontend, além de pipeline CI em `.github/workflows/ci.yml`.
+- **Arquivos verificados:** `backend/pyproject.toml`, `backend/tests/unit/test_architecture_boundaries.py`, `backend/alembic/versions/0001*..0011*`, `frontend/package.json`, `frontend/vite.config.ts`, `.github/workflows/ci.yml`.
+- **Resultado real:** Testes unitários Pytest (`45 passed`) e Vitest (`71 passed`) executados e aprovados; **cobertura percentual não configurada/não medida**.
+- **Pendências:**
+  1. Instalar e configurar `pytest-cov` no backend e `@vitest/coverage-v8` no frontend para aferir se a cobertura no domínio atinge `≥ 70%`.
+  2. Com o Docker ativo, confirmar por leitura que `ecocircuito` (banco principal) e `ecocircuito_test` estão ambos sincronizados em `0011_p45_items_units_limits` (em `Backlog/TesteSprint6.md` havia relato anterior de divergência entre `0001` e `0011`).
+
+### 2.4 `SE14` — Alerta de Dados Desatualizados e Reporte de Divergências
+- **Implementação real:** Apenas exibição da data da última atualização (`updatedAt` / `"Atualizado: ..."`) em `frontend/src/features/search/components/CollectionPointDetailsModal.tsx` e `frontend/src/features/search/components/CollectionPointCard.tsx`.
+- **Arquivos verificados:** Busca estática completa em `backend/app/**/*.py` e `frontend/src/**/*.ts*`.
+- **Testes automatizados:** Nenhum teste para expiração de atualização ou reporte de divergência.
+- **Pendências:**
+  1. Implementar regra e sinalização visual para dados *"possivelmente desatualizados"* após prazo configurado (CA01).
+  2. Implementar fluxo/endpoint/UI para cidadão reportar divergências (horário, material, status) e notificar gestor/admin (CA02).
+
+### 2.5 `SE03 / RF04 v2` — Proteção contra Falsos Registros, Multimaterial e Conferência Presencial
+- **Implementação real:** Protocolo com múltiplos materiais (`registry.disposal_items`, padrão 5 linhas), suporte a unidades (`UNIT`) com `"Não sei o peso"` (`NULL`) sem conversão para kg, limites configuráveis por material (`10` un., `10 kg`, `10 L`), cotas diárias por cidadão em `America/Recife` (`citizen_daily_protocol_quotas`, padrão `1/dia`), cota de sessão anônima por cookie HMAC (`anonymous_session_quotas`, padrão `3/dia`), rate limit e `Idempotency-Key`; conferência física item a item pelo gestor (`POST .../validate`) e registro presencial no balcão (`MANAGER_IN_PERSON`).
+- **Backend:** `backend/app/modules/registry/{domain,application,infrastructure,presentation}/`, migrations `0010_phase4_5_validation_claim_points.py` e `0011_p45_items_units_limits.py`.
+- **Frontend:** `DisposalSection.tsx`, `ManagerDisposalPanel.tsx`, `AdminDisposalLimitsPanel.tsx`, `ImpactSection.tsx`, `registryService.ts`.
+- **Testes automatizados:**
+  - Unitários (`PASSED` em `7.59s`): `test_quantity_validation_enforces_unit_granularity_and_bounds`, `test_state_transition_guards_and_points_calculation`, `test_validate_declared_item_separates_units_from_unknown_weight`, `test_public_limit_violation_checks_units_kg_and_liter_independently`, `test_calculate_item_awarded_points_never_converts_unit_to_kg`, `test_local_reference_date_cutoff_timezone_and_anon_session_hmac` (`backend/tests/unit/test_registry_and_education_domain_unit.py`).
+  - Integração (definidos no repositório; não executados hoje): `test_manager_validation_in_person_rbac_and_no_capacity_mutation` (`test_phase4_5_validation_claim_points.py`) e `test_multimaterial_protocol_unknown_weight_and_public_limits`, `test_citizen_daily_quota_concurrency_cancel_rejection_and_admin_policy`, `test_anonymous_session_quota_isolation_and_no_pii_leak`, `test_manager_item_validation_in_person_over_limit_claim_and_daily_scoring_quota` (`test_phase4_final_refinement.py`).
+  - Frontend Vitest (`PASSED` em `37.17s`, `fetch` mockado): os 5 casos de `frontend/src/test/phase4_final_refinement.test.tsx` e caso do gestor em `frontend/src/test/phase4_5_registry_and_education.test.tsx`.
+- **Pendências:** Limitação conhecida no anônimo (cota por cookie de navegador, não por identidade civil; rate limit em memória por processo) e falta registro de homologação manual ponta a ponta da Sprint 6 em ambiente ativo.
+
+### 2.6 `RF06 / SE15` — Sugestões Públicas de Pontos e Solicitações Administrativas
+- **Implementação real:** Cidadão anônimo envia sugestão em `POST /api/v1/points/suggestions` (anti-duplicata `409` e rate limit); `ADMIN` aprova gerando ponto `DRAFT` (`POST /admin/suggestions/{id}/approve`) ou rejeita (`reject`). `POINT_MANAGER` envia solicitações (`NEW_POINT`, `LINK_EXISTING`, `CAPACITY_LIMIT_CHANGE`) para análise do `ADMIN`. Busca pública ordena objetivamente sem privilegiar áreas centrais.
+- **Backend:** `backend/app/modules/search/presentation/router.py`, `backend/app/modules/capacity/presentation/router.py`, migrations `0004`, `0006`, `0007`.
+- **Frontend:** `PointSuggestionModal.tsx`, `AdminSuggestionsPanel.tsx`, `ManagerRequestsSection.tsx`, `AdminRequestsPanel.tsx`, `AdminDashboard.tsx`.
+- **Testes automatizados:**
+  - Unitários (`PASSED` em `7.59s`): `test_suggestion_validation_sanitizes_text_and_validates_coords` (`test_search_domain_unit.py`) e `test_reason_validation_for_requests_and_admin_limit_notes` (`test_capacity_domain_unit.py`).
+  - Integração (definidos no repositório; não executados hoje): `test_new_point_request_lifecycle_stays_draft_until_verified` e `test_link_existing_request_rbac_idor_rejection_and_concurrency` (`test_phase2_point_requests.py`, atualizado no commit `77137e7` para funcionar sem contas fixas no CI); `test_public_citizen_point_suggestions_moderation_duplicates_and_security` (`test_phase3_search_and_suggestions.py`).
+  - Frontend Vitest (`PASSED` em `37.17s`, `fetch` mockado): casos de solicitações em `routing_and_pages.test.tsx` e `capacity_dashboards.test.tsx`; sugestão/moderação em `phase3_search_and_suggestions.test.tsx`.
+- **Pendências:** Falta relatório/levantamento administrativo de regiões sem cobertura territorial (`SE15` parte admin) e falta ata de homologação manual ponta a ponta da Sprint 6.
+
+---
+
+## 3. Sugestão Atualizada para Preenchimento da Seção 4 (`TesteSprint6.md`)
+
+### Status por item
+
+| ID | Item | SP | Evidência de entrega / homologação | Status |
+| :--- | :--- | :---: | :--- | :--- |
+| **RF11 / SE24** | Privacidade no registro e vínculo ECO + CLM | 5 | Implementado (`registry`, migrations `0009`/`0010`, `DisposalSection.tsx`, `CitizenHistoryPage.tsx`); 3 unitários Pytest e 3 casos Vitest aprovados nesta sessão; 4 testes de integração no código; falta registro formal de homologação E2E em navegador real conectado ao ambiente Sprint 6. | **Parcial** |
+| **RNF13** | Backup automatizado e restauração | 5 | Apenas ACID transacional, migrations Alembic e volume Docker; não há script de backup diário (`pg_dump`), política de rotação nem ensaio real de restauração (`pg_restore`) comprovando RPO 24h / RTO 4h. | **Pendente** |
+| **RNF10** | Cobertura ≥ 70% e migrations sincronizadas | 5 | Arquitetura AST, `mypy` (88 arquivos), `ruff`, `eslint`, 45 casos unitários Pytest (`7.59s`), 71 casos Vitest (`37.17s`) e `.github/workflows/ci.yml` verificados; porém `pytest-cov` e `@vitest/coverage-v8` não estão instalados (cobertura `%` não medida) e os bancos estavam inacessíveis com Docker parado para confirmar sincronização ao vivo de `0011`. | **Parcial** |
+| **SE14** | Alerta de dado desatualizado e reporte | 5 | Interface exibe apenas a data `updatedAt` nos detalhes/cards; não existem alerta automático *"possivelmente desatualizadas"* nem fluxo/endpoint de reporte de divergência pelo cidadão. | **Parcial** *(CA01 e CA02 novos pendentes)* |
+| **SE03 / RF04 v2** | Conferência presencial, cotas e anti-abuso | 5 | Implementado (`0010`/`0011`, multimaterial, `UNIT` com `"Não sei o peso"`, cotas `America/Recife`, conferência item a item e presencial); 6 unitários Pytest e 6 casos Vitest aprovados; 5 testes de integração no código; falta evidência de homologação manual E2E em ambiente ativo da Sprint 6. | **Parcial** |
+| **RF06 / SE15** | Sugestões (`DRAFT`) e solicitações ao admin | 3 | Implementado (`0004`/`0006`/`0007`, `PointSuggestionModal.tsx`, `ManagerRequestsSection.tsx`, `AdminRequestsPanel.tsx`); 2 unitários Pytest e casos Vitest aprovados; 3 testes de integração no código; pendentes levantamento admin de regiões sem cobertura (`SE15`) e ata de homologação E2E da Sprint 6. | **Parcial** |
+
+### Situação da Qualidade e Testes
+- **Backend Unitário & Qualidade Estática (executado em 2026-12-09):** `pytest tests/unit -v` → **45 passed** (`7.59s`); `ruff check app tests alembic` → **0 erros**; `mypy app` → **0 erros em 88 arquivos**.
+- **Backend Integração (`backend/tests/integration/`):** **29 funções de teste** em 8 arquivos contra PostgreSQL/PostGIS (`ecocircuito_test`); **não reexecutada nesta sessão** devido ao Docker Desktop inativo e à restrição de preservação de dados. CI definido em `.github/workflows/ci.yml` para `push`/`pull_request` na branch `main`.
+- **Frontend (executado em 2026-12-09):** `npm run typecheck` → **0 erros**; `npm run lint` → **0 erros**; `npm test -- --run --reporter=verbose` → **10 arquivos, 71 testes aprovados** (`37.17s`) com `fetch` mockado em `jsdom`.
+- **Cobertura percentual (%):** **Não medida** (`pytest-cov` e `@vitest/coverage-v8` ausentes no projeto).
+- **Bancos de dados (`ecocircuito` e `ecocircuito_test`):** Inacessíveis nesta sessão (Docker Desktop parado), impossibilitando leitura ao vivo de `public.alembic_version`.
