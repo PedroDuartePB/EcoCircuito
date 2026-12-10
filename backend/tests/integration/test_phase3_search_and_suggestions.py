@@ -410,15 +410,33 @@ def test_geospatial_search_rio_tinto_postgis_ordering_filters_and_privacy(
         wide = pub_client.get("/api/v1/points/search?radius_km=60").json()
         assert any(i["name"] == "EcoPonto João Pessoa Distante" for i in wide["items"])
 
-        # Filtro por disponibilidade (only_available=true exclui FULL de Mamanguape)
+        # Filtro por disponibilidade (exclui FULL de Mamanguape e inclui Rio Tinto AVAILABLE)
         avail_only = pub_client.get(
             f"/api/v1/points/search?only_available=true&material_id={PILHAS_MATERIAL_ID}"
         ).json()
-        assert [i["name"] for i in avail_only["items"]] == ["EcoPonto Centro Rio Tinto Teste"]
+        avail_names = [i["name"] for i in avail_only["items"]]
+        assert "EcoPonto Centro Rio Tinto Teste" in avail_names
+        assert "EcoPonto Mamanguape Teste" not in avail_names
 
-        # Filtro por material não aceito por ninguém perto (Celulares) -> lista vazia honesta
+        # Filtro por material não aceito pelos pontos do teste (Celulares):
+        # preserva eventuais pontos manuais pré-existentes no banco, mas exclui os pontos do cenário
+        cel_match = pub_client.get(
+            f"/api/v1/points/search?material_id={CELULARES_MATERIAL_ID}"
+        ).json()
+        cel_ids = {i["id"] for i in cel_match["items"]}
+        assert {
+            p_rt_id,
+            p_mam_id,
+            p_draft_id,
+            p_susp_id,
+            p_jp_id,
+            p_nocoord_id,
+        }.isdisjoint(cel_ids)
+
+        # Busca sem correspondência (ponto de Rio Tinto + Celulares não aceito) -> lista vazia
         no_match = pub_client.get(
             f"/api/v1/points/search?material_id={CELULARES_MATERIAL_ID}"
+            "&q=EcoPonto%20Centro%20Rio%20Tinto%20Teste"
         ).json()
         assert no_match["items"] == []
         assert no_match["total"] == 0

@@ -3,10 +3,11 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic.config import Config
@@ -849,10 +850,10 @@ def test_citizen_daily_quota_concurrency_cancel_rejection_and_admin_policy(
     assert r_a_second.status_code == 201, r_a_second.text
     disposal_ids.append(UUID(r_a_second.json()["id"]))
 
-    # Simula virada de dia civil na cota: move cotas de cid_a para ontem -> novo dia liberado!
+    # Simula virada de dia civil em America/Recife: move cotas para ontem -> novo dia liberado!
     engine = create_db_engine(db_url)
     with engine.begin() as conn:
-        yesterday = (datetime.now(UTC) - timedelta(days=1)).date()
+        yesterday = datetime.now(ZoneInfo("America/Recife")).date() - timedelta(days=1)
         conn.execute(
             text(
                 "UPDATE registry.citizen_daily_protocol_quotas "
